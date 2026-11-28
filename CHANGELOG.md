@@ -6,6 +6,8 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-11-28
+
 ### Changed
 - In a fork clone, every fetch, every `origin/<base>` ref, including a PR's `pull/<number>/head`,
   and every push to a branch in the base repository uses the base repository's remote: the remote
