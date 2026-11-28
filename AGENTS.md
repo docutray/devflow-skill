@@ -191,6 +191,9 @@ jq empty .claude-plugin/marketplace.json
 claude plugin validate --strict .
 uvx --from skills-ref agentskills validate ./skills/devflow
 uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py ./skills/devflow
+( command -v dash >/dev/null || { echo "dash is required"; exit 1; }; rc=0; for f in skills/devflow/assets/scripts/*.sh; do dash -n "$f" || { echo "not POSIX sh: $f"; rc=1; }; done; exit $rc )   # helper scripts must parse as POSIX sh
+# Version drift: all four lines must show the same version
+grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```
 
 The Codex skill-creator validator accepts only `name`, `description`, `license`, `allowed-tools`, and `metadata` in the frontmatter, so environment requirements live in the `SKILL.md` body rather than in a `compatibility` field. See `docs/skills-best-practices.md` for the full toolchain.
@@ -291,6 +294,12 @@ npx skills add https://github.com/docutray/devflow-skill --skill devflow
 2. Add YAML frontmatter with `description`, a scoped `allowed-tools` pre-approval list, and a single-string `argument-hint`
 3. Delegate command behavior to `skills/devflow/SKILL.md` and a reference file
 4. Update versions and changelog
+
+### Cross-References Between Skill Files
+
+References link to each other's headings by anchor (`check.md#configuration-format`, `../SKILL.md#core-principles`, `#the-validation-gate`). Renaming a heading silently breaks those links, so grep `skills/devflow` for the old anchor before renaming one. Workflows also cross-call each other (`dev` reads `check`, `worktrees`, and `openspec`), so a behavior change in one reference often needs a matching edit in another.
+
+`CHANGELOG.md` uses SemVer with an `## [Unreleased]` section and `Added` / `Changed` / `Fixed` subsections; entries describe behavior changes as users see them.
 
 ### Adding a Skill
 

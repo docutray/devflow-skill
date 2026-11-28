@@ -15,6 +15,8 @@
 #     specs only, so other people's active changes cannot fail the branch;
 #   - anything else: the main specs and every active change. An explicit
 #     DEVFLOW_OPENSPEC_CHANGE never falls through to this; it exits 2 instead.
+#   A failing `openspec list --archived` exits 2 with DEVFLOW_OPENSPEC_CHANGE
+#   set, and otherwise is reported on stderr before the last case.
 #
 # Exit codes:
 #   0  validation passed
@@ -44,7 +46,8 @@ fi
 
 # Resolve the name through the CLI, never through openspec/changes/<name> on
 # disk, which misses changes kept in an OpenSpec store.
-if ! ACTIVE=$(openspec list --json 2>/dev/null); then
+# The CLI's own stderr is kept, so a failure shows its cause.
+if ! ACTIVE=$(openspec list --json); then
     echo "opsx_validate: openspec list failed; check the OpenSpec setup" >&2
     exit 2
 fi
@@ -56,11 +59,20 @@ fi
 
 # The change is archived, either as <name> or as the YYYY-MM-DD-<name> id that
 # `openspec list --archived` prints: its deltas now live in the main specs.
-if [ -n "$CHANGE" ] &&
-    openspec list --archived --json 2>/dev/null | names |
-        sed 'p; s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' | grep -Fqx -- "$CHANGE"; then
-    echo "opsx_validate: change '$CHANGE' is archived; validating the main specs only" >&2
-    exec openspec validate --specs --strict
+# A failing archived listing is reported, not mistaken for "not archived".
+if [ -n "$CHANGE" ]; then
+    if ARCHIVED=$(openspec list --archived --json); then
+        if printf '%s\n' "$ARCHIVED" | names |
+            sed 'p; s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' | grep -Fqx -- "$CHANGE"; then
+            echo "opsx_validate: change '$CHANGE' is archived; validating the main specs only" >&2
+            exec openspec validate --specs --strict
+        fi
+    elif [ -n "${DEVFLOW_OPENSPEC_CHANGE:-}" ]; then
+        echo "opsx_validate: openspec list --archived failed; check the OpenSpec setup" >&2
+        exit 2
+    else
+        echo "opsx_validate: openspec list --archived failed; cannot tell whether '$CHANGE' is archived" >&2
+    fi
 fi
 
 if [ -n "${DEVFLOW_OPENSPEC_CHANGE:-}" ]; then

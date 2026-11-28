@@ -6,6 +6,44 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+### Changed
+- In a fork clone, every fetch, every `origin/<base>` ref, including a PR's `pull/<number>/head`,
+  and every push to a branch in the base repository uses the base repository's remote: the remote
+  pointing at the repository `gh repo view` reports, which `gh pr create` targets, or `upstream`
+  without `gh`. Pushes of the user's own work branches still go to the fork.
+- Epic planning creates and pushes the epic branch before any sub-issue that names it, and a
+  re-run reuses an epic branch the base repository already has instead of pushing over it. A
+  same-named branch outside a re-run is reported as a collision.
+- The development workflow commits the work before pushing, staging only the task's files and
+  following the configured commit convention or the one recent commits show. A PR for work
+  already committed commits only what archiving the OpenSpec change produced, and when that work
+  was committed on the base branch, the user is told their local base still holds it.
+- A PR whose base is not the default branch, such as an epic branch, links its issue with
+  `Refs #<number>` and reports that the issue stays open; the epic branch's final PR closes the
+  sub-issues merged into it.
+- A branch for an existing OpenSpec change keeps the configured prefix (`<prefix>/<change-name>`)
+  instead of always using `feat/`.
+- PR review removes its worktree when done. Fixes stay uncommitted there and are never committed
+  or pushed from it; when the worktree holds fixes, or git refuses the removal, the review reports
+  the path and a diff that includes new files (`add -N` plus `diff --binary`) to apply on the PR's
+  branch. A re-review whose old worktree cannot be removed uses a new worktree instead of stopping.
+- The validation report lists `warning` and an OpenSpec row, and a check whose configuration is
+  broken, meaning exit `126`/`127` from any check or the OpenSpec gate's own codes, is reported as
+  `fail` with a setup fix. A broken gate blocks archiving, and the development workflow then stops
+  before opening the PR unless the user asks for a draft.
+- The Claude Code wrappers no longer pre-approve `Task` or `TodoWrite`.
+
+### Fixed
+- Issue and PR bodies passed with `--body-file` are written outside the repository, or piped,
+  so a leftover file no longer looks like the user's uncommitted work. The `.devflow/worktrees/`
+  ignore rule DevFlow appends to `.gitignore` no longer counts as such work either.
+- The OpenSpec gate reports a failing `openspec list --archived` instead of treating the change as
+  not archived: it exits `2` when `DEVFLOW_OPENSPEC_CHANGE` is set, and otherwise warns before
+  validating everything. Both listings now keep the CLI's own error output. Re-run setup to copy
+  the updated script into `.devflow/scripts/`.
+- Added the `LICENSE` file that the skill's `license: MIT` declares, at the repository root and
+  in `skills/devflow/`, which is all an Agent Skills install copies.
+
 ## [2.5.0] - 2026-10-13
 
 ### Changed

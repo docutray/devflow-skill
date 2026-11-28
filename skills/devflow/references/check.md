@@ -44,7 +44,7 @@ Use this when running DevFlow quality checks: tests, linting, type checking, bui
      succeeds). `cargo test` alone is the `fast` path.
 3. Run independent validations in parallel when the client supports parallel tool execution. Otherwise run them sequentially and preserve the same report format.
 4. Include the OpenSpec validation gate only when `openspec/config.yaml` is present, and skip it when its configured entry is disabled. It validates the branch's change, only the main specs once that change is archived, or the main specs and every active change when the branch names none, and exits `2` for broken configuration rather than `1`; [The Validation Gate](openspec.md#the-validation-gate) defines how it picks its target and how to report each exit code.
-5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`.
+5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
 6. If failures occur and the user requested implementation or autofix, fix only failures the current branch's changes caused, never another person's OpenSpec change or a spec the branch did not touch, and re-run the relevant checks. Stop after two fix attempts per check and report what still fails.
 
 ## Configuration Format
@@ -85,10 +85,11 @@ Prose around the block may add project notes; follow them. The framework example
 
 | Check | Status | Notes |
 |---|---|---|
-| Tests | pass/fail/skipped | ... |
-| Lint | pass/fail/skipped | ... |
-| Typecheck | pass/fail/skipped | ... |
-| Build | pass/fail/skipped | ... |
+| Tests | pass/warning/fail/skipped | ... |
+| Lint | pass/warning/fail/skipped | ... |
+| Typecheck | pass/warning/fail/skipped | ... |
+| Build | pass/warning/fail/skipped | ... |
+| OpenSpec | pass/warning/fail/skipped | Only when configured; name the target validated |
 
 ## Required Follow-Up
 

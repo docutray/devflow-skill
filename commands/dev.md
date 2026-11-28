@@ -7,8 +7,6 @@ allowed-tools:
   - Glob
   - Grep
   - Bash
-  - Task
-  - TodoWrite
 argument-hint: "[issue#<number>] [--branch=name] [--draft] [--worktree]"
 ---
 

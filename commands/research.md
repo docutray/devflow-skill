@@ -7,7 +7,6 @@ allowed-tools:
   - Bash(git status:*)
   - WebSearch
   - WebFetch
-  - Task
 argument-hint: "<topic> [--depth=shallow|medium|deep] [--output=summary|detailed|report]"
 ---
 
