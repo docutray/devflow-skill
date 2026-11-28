@@ -15,6 +15,8 @@
 #     specs only, so other people's active changes cannot fail the branch;
 #   - anything else: the main specs and every active change. An explicit
 #     DEVFLOW_OPENSPEC_CHANGE never falls through to this; it exits 2 instead.
+#   A failing `openspec list --archived` exits 2 with DEVFLOW_OPENSPEC_CHANGE
+#   set, and otherwise is reported on stderr before the last case.
 #
 # Exit codes:
 #   0  validation passed

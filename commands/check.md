@@ -13,5 +13,5 @@ Use the `devflow` skill as the source of truth.
 1. Read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md`.
 2. Read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/references/check.md`.
 3. Treat `$ARGUMENTS` as validation options.
-4. Run configured or inferred checks. Run independent checks in parallel subagents when practical.
+4. Run configured or inferred checks.
 5. Return the validation report in the format defined by the skill reference.

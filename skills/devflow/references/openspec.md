@@ -119,7 +119,7 @@ The gate picks its target as follows:
 
 1. **Name.** `DEVFLOW_OPENSPEC_CHANGE` when it is set, otherwise the last path segment of the current branch. Either way the name is lowercased, because change names are lowercase kebab-case and `openspec validate` matches them exactly. The development workflow names changes so that the branch supplies the name.
 2. **Active change.** When the name is among the changes `openspec list --json` reports, validate that change with `--type change --strict`. Resolve through the CLI, never by testing `openspec/changes/<name>` on disk, which misses store-backed changes. Extract the names from the JSON rather than matching its line layout, and do not decide by the `openspec status` exit code, which also fails for a change whose metadata is broken.
-3. **Archived change.** When the name matches an archived change, either as `<name>` or as the `YYYY-MM-DD-<name>` id that `openspec list --archived` prints, its deltas already live in the main specs, so the gate runs `openspec validate --specs --strict` and says so on stderr. Other people's active changes therefore cannot fail a branch whose own change is archived. This holds for a branch-derived name and for `DEVFLOW_OPENSPEC_CHANGE` alike.
+3. **Archived change.** When the name matches an archived change, either as `<name>` or as the `YYYY-MM-DD-<name>` id that `openspec list --archived` prints, its deltas already live in the main specs, so the gate runs `openspec validate --specs --strict` and says so on stderr. Other people's active changes therefore cannot fail a branch whose own change is archived. This holds for a branch-derived name and for `DEVFLOW_OPENSPEC_CHANGE` alike. When `openspec list --archived` itself fails, the gate cannot tell: with `DEVFLOW_OPENSPEC_CHANGE` set it exits `2` naming the listing failure, and otherwise it says so on stderr and goes on to step 4.
 4. **Nothing matches.** A branch-derived name that matches no active or archived change covers the default branch, a detached CI checkout, a branch for unrelated work, and a mistyped name. The gate then runs `openspec validate --all --strict`, which checks the main specs and every active change, so it never passes without checking the branch's change. It says so on stderr. `DEVFLOW_OPENSPEC_CHANGE` is strict: when it matches nothing, the gate exits `2`.
 
 Report each exit code differently:
@@ -128,10 +128,10 @@ Report each exit code differently:
 |---|---|---|
 | `0` | Validation passed | `pass`; after a `--specs` or `--all` run, note that no single change was targeted |
 | `1` | Validation failed | `fail`, like any other validation failure |
-| `2` | Broken configuration: missing CLI, `openspec list` failing, or a `DEVFLOW_OPENSPEC_CHANGE` that names no active or archived change | broken configuration, never a validation failure |
-| `127` | The shell found no command: `.devflow/scripts/opsx-validate.sh` is missing, or an outdated inline gate could not find the `openspec` CLI. Some shells, such as dash, exit `2` for a missing script instead, so after a `2` check that the file exists | broken configuration; re-run setup to copy the script, or install the CLI |
+| `2` | Broken configuration: missing CLI, `openspec list` failing, or a `DEVFLOW_OPENSPEC_CHANGE` that names no active or archived change | `fail` with the note `broken configuration`: a setup fix, never a failure of the change |
+| `127` | The shell found no command: `.devflow/scripts/opsx-validate.sh` is missing, or an outdated inline gate could not find the `openspec` CLI. Some shells, such as dash, exit `2` for a missing script instead, so after a `2` check that the file exists | `fail` with the note `broken configuration`; re-run setup to copy the script, or install the CLI |
 
-A gate that runs `openspec validate` with no target validates nothing (see the first note above), and it exits `1` like a real failure. Inspect a hand-written gate's command before running it: when it calls `openspec validate` without a change name, `--changes`, `--specs`, or `--all`, report it as broken configuration without running it, never as a validation failure.
+A gate that runs `openspec validate` with no target validates nothing (see the first note above), and it exits `1` like a real failure. Inspect a hand-written gate's command before running it: when it calls `openspec validate` without a change name, `--changes`, `--specs`, or `--all`, report it as `fail` with the note `broken configuration` without running it, never as a failure of the change.
 
 ## Use Within DevFlow Workflows
 

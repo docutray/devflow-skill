@@ -90,7 +90,7 @@ Two more checks the validators don't cover:
 ```bash
 dash -n skills/devflow/assets/scripts/opsx-validate.sh   # helper scripts must parse as POSIX sh
 # Version drift: all four lines must show the same version
-grep -n 'version' skills/devflow/SKILL.md .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
+grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```
 
 All of them must pass. The Codex validator rejects frontmatter keys outside `name`, `description`, `license`, `allowed-tools`, and `metadata`, so requirements go in the `SKILL.md` body, not in a `compatibility` field. `docs/skills-best-practices.md` lists the full toolchain, including the Anthropic skill-creator validator.
