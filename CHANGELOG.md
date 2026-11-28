@@ -8,21 +8,27 @@ This project follows Semantic Versioning.
 
 ### Changed
 - In a fork clone, every fetch, every `origin/<base>` ref, including a PR's `pull/<number>/head`,
-  and every push to a branch in the base repository uses the base repository's remote, found by
-  matching `gh repo view --json nameWithOwner`. Only the first push of a new work branch goes to
-  the fork. Epic planning creates and pushes the epic branch before any sub-issue that names it.
+  and every push to a branch in the base repository uses the base repository's remote: the remote
+  pointing at `gh repo view`'s `parent` when the repository is a fork, an `upstream` remote without
+  `gh`, and a question when it stays ambiguous. Only the first push of a new work branch goes to
+  the fork.
+- Epic planning creates and pushes the epic branch before any sub-issue that names it, and a
+  re-run reuses an epic branch the base repository already has instead of pushing over it.
 - The development workflow commits the work before pushing, staging only the task's files and
-  following the configured commit convention or the one recent commits show.
+  following the configured commit convention or the one recent commits show. A PR for work
+  already committed commits only what archiving the OpenSpec change produced, and when that work
+  was committed on the base branch, the user is told their local base still holds it.
 - A PR whose base is not the default branch, such as an epic branch, links its issue with
   `Refs #<number>` and reports that the issue stays open; the epic branch's final PR closes the
   sub-issues merged into it.
 - A branch for an existing OpenSpec change keeps the configured prefix (`<prefix>/<change-name>`)
   instead of always using `feat/`.
-- PR review removes its worktree when done. When the worktree holds fixes, uncommitted or
-  committed on no remote, or git refuses the removal, it reports the path instead, with how to
-  discard the fixes and, for a same-repository PR, how to push them.
+- PR review removes its worktree when done. Fixes stay uncommitted there and are never committed
+  or pushed from it; when the worktree holds fixes, or git refuses the removal, the review reports
+  the path and how to see the fixes (`git -C "<path>" diff`) to apply on the PR's branch.
 - The validation report lists `warning` and an OpenSpec row, and a check whose configuration is
-  broken, such as the OpenSpec gate's exit `2`, is reported as `fail` with a setup fix.
+  broken, such as the OpenSpec gate's exit `2` or `127`, is reported as `fail` with a setup fix and
+  blocks archiving the change until the gate passes.
 - The Claude Code wrappers no longer pre-approve `Task` or `TodoWrite`.
 
 ### Fixed
@@ -31,7 +37,8 @@ This project follows Semantic Versioning.
   ignore rule DevFlow appends to `.gitignore` no longer counts as such work either.
 - The OpenSpec gate reports a failing `openspec list --archived` instead of treating the change as
   not archived: it exits `2` when `DEVFLOW_OPENSPEC_CHANGE` is set, and otherwise warns before
-  validating everything. Re-run setup to copy the updated script into `.devflow/scripts/`.
+  validating everything. Both listings now keep the CLI's own error output. Re-run setup to copy
+  the updated script into `.devflow/scripts/`.
 - Added the `LICENSE` file that the skill's `license: MIT` declares, at the repository root and
   in `skills/devflow/`, which is all an Agent Skills install copies.
 

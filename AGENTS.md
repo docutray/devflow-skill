@@ -191,7 +191,7 @@ jq empty .claude-plugin/marketplace.json
 claude plugin validate --strict .
 uvx --from skills-ref agentskills validate ./skills/devflow
 uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py ./skills/devflow
-dash -n skills/devflow/assets/scripts/opsx-validate.sh   # helper scripts must parse as POSIX sh
+for f in skills/devflow/assets/scripts/*.sh; do dash -n "$f" || echo "not POSIX sh: $f"; done   # helper scripts must parse as POSIX sh
 # Version drift: all four lines must show the same version
 grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```

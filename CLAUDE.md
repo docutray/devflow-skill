@@ -44,7 +44,7 @@ The root `.claude-plugin/marketplace.json` exposes the `devflow` plugin with `so
 This is the constraint that spans the whole repo: `skills/devflow/` must run unchanged in Codex and other Agent Skills clients, so Claude-only constructs live **only** in `commands/` and must never leak into `skills/`:
 
 - `allowed-tools`, `argument-hint`, `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS`/`$1`, `@file` references
-- Claude-specific tool names (`Task`, `AskUserQuestion`, `TodoWrite`, `WebSearch`)
+- Claude-specific tool names (`Agent`, `Task`, `AskUserQuestion`, `TodoWrite`, `WebSearch`)
 - Any assumption that slash commands exist at all
 
 Every wrapper follows the same shape: read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md`, read the matching `references/<workflow>.md`, treat `$ARGUMENTS` as the request, then follow the reference. Behavior changes belong in the reference; only tool pre-approvals and argument hints belong in the wrapper. Claude Code derives the command name from the filename, so `commands/dev.md` → `/devflow:dev`.
@@ -88,7 +88,7 @@ uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_val
 Two more checks the validators don't cover:
 
 ```bash
-dash -n skills/devflow/assets/scripts/opsx-validate.sh   # helper scripts must parse as POSIX sh
+for f in skills/devflow/assets/scripts/*.sh; do dash -n "$f" || echo "not POSIX sh: $f"; done   # helper scripts must parse as POSIX sh
 # Version drift: all four lines must show the same version
 grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```

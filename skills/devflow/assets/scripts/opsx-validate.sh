@@ -46,7 +46,8 @@ fi
 
 # Resolve the name through the CLI, never through openspec/changes/<name> on
 # disk, which misses changes kept in an OpenSpec store.
-if ! ACTIVE=$(openspec list --json 2>/dev/null); then
+# The CLI's own stderr is kept, so a failure shows its cause.
+if ! ACTIVE=$(openspec list --json); then
     echo "opsx_validate: openspec list failed; check the OpenSpec setup" >&2
     exit 2
 fi
@@ -60,7 +61,7 @@ fi
 # `openspec list --archived` prints: its deltas now live in the main specs.
 # A failing archived listing is reported, not mistaken for "not archived".
 if [ -n "$CHANGE" ]; then
-    if ARCHIVED=$(openspec list --archived --json 2>/dev/null); then
+    if ARCHIVED=$(openspec list --archived --json); then
         if printf '%s\n' "$ARCHIVED" | names |
             sed 'p; s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' | grep -Fqx -- "$CHANGE"; then
             echo "opsx_validate: change '$CHANGE' is archived; validating the main specs only" >&2
