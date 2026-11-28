@@ -56,11 +56,20 @@ fi
 
 # The change is archived, either as <name> or as the YYYY-MM-DD-<name> id that
 # `openspec list --archived` prints: its deltas now live in the main specs.
-if [ -n "$CHANGE" ] &&
-    openspec list --archived --json 2>/dev/null | names |
-        sed 'p; s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' | grep -Fqx -- "$CHANGE"; then
-    echo "opsx_validate: change '$CHANGE' is archived; validating the main specs only" >&2
-    exec openspec validate --specs --strict
+# A failing archived listing is reported, not mistaken for "not archived".
+if [ -n "$CHANGE" ]; then
+    if ARCHIVED=$(openspec list --archived --json 2>/dev/null); then
+        if printf '%s\n' "$ARCHIVED" | names |
+            sed 'p; s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' | grep -Fqx -- "$CHANGE"; then
+            echo "opsx_validate: change '$CHANGE' is archived; validating the main specs only" >&2
+            exec openspec validate --specs --strict
+        fi
+    elif [ -n "${DEVFLOW_OPENSPEC_CHANGE:-}" ]; then
+        echo "opsx_validate: openspec list --archived failed; check the OpenSpec setup" >&2
+        exit 2
+    else
+        echo "opsx_validate: openspec list --archived failed; cannot tell whether '$CHANGE' is archived" >&2
+    fi
 fi
 
 if [ -n "${DEVFLOW_OPENSPEC_CHANGE:-}" ]; then

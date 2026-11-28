@@ -6,6 +6,33 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+### Changed
+- In a fork clone, every fetch and `<remote>/<base>` ref, including a PR's `pull/<number>/head`,
+  uses the base repository's remote, found by matching `gh repo view --json nameWithOwner`, while
+  work branches are still pushed to the fork. An epic branch is pushed to the base repository,
+  since sub-issue PRs name it as their base.
+- The development workflow commits the work before pushing, staging only the task's files and
+  following the configured commit convention or the one recent commits show.
+- A PR whose base is not the default branch, such as an epic branch, links its issue with
+  `Refs #<number>` and reports that the issue stays open; the epic branch's final PR closes the
+  sub-issues merged into it.
+- A branch for an existing OpenSpec change keeps the configured prefix (`<prefix>/<change-name>`)
+  instead of always using `feat/`.
+- PR review removes its worktree when done, or, when it holds fixes, reports the path and how to
+  discard or push them (`git push origin HEAD:<headRefName>`).
+- The validation report lists `warning` and an OpenSpec row, and a check whose configuration is
+  broken, such as the OpenSpec gate's exit `2`, is reported as `fail` with a setup fix.
+- The Claude Code wrappers no longer pre-approve `Task` or `TodoWrite`.
+
+### Fixed
+- Issue and PR bodies passed with `--body-file` are written outside the repository, or piped,
+  so a leftover file no longer looks like the user's uncommitted work. The `.devflow/worktrees/`
+  ignore rule DevFlow appends to `.gitignore` no longer counts as such work either.
+- The OpenSpec gate reports a failing `openspec list --archived` instead of treating the change as
+  not archived: it exits `2` when `DEVFLOW_OPENSPEC_CHANGE` is set, and otherwise warns before
+  validating everything.
+- Added the `LICENSE` file that the skill's `license: MIT` declares.
+
 ## [2.5.0] - 2026-10-13
 
 ### Changed

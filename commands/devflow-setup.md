@@ -9,7 +9,6 @@ allowed-tools:
   - Bash(git ls-files:*)
   - Bash(ls:*)
   - Bash(openspec --version)
-  - Task
   - AskUserQuestion
 argument-hint: "[--framework=typescript|python|go|ruby|java|rust] [--force]"
 ---
