@@ -131,6 +131,8 @@ Report each exit code differently:
 | `2` | Broken configuration: missing CLI, `openspec list` failing, or a `DEVFLOW_OPENSPEC_CHANGE` that names no active or archived change | `fail` with the note `broken configuration`: a setup fix, never a failure of the change, and it still blocks archiving |
 | `127` | The shell found no command: `.devflow/scripts/opsx-validate.sh` is missing, or an outdated inline gate could not find the `openspec` CLI. Some shells, such as dash, exit `2` for a missing script instead, so after a `2` check that the file exists | `fail` with the note `broken configuration`; re-run setup to copy the script, or install the CLI |
 
+When the gate warned that `openspec list --archived` failed and then validated `--all`, its target was never resolved: report a `0` as `warning` and a `1` as `fail` noting that other people's active changes may have caused it, and in both cases name the failing listing as a setup fix.
+
 A gate that runs `openspec validate` with no target validates nothing (see the first note above), and it exits `1` like a real failure. Inspect a hand-written gate's command before running it: when it calls `openspec validate` without a change name, `--changes`, `--specs`, or `--all`, report it as `fail` with the note `broken configuration` without running it, never as a failure of the change.
 
 ## Use Within DevFlow Workflows
