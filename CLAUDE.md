@@ -85,6 +85,14 @@ uvx --from skills-ref agentskills validate ./skills/devflow  # Agent Skill front
 uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py ./skills/devflow  # Codex: no `compatibility` key
 ```
 
+Two more checks the validators don't cover:
+
+```bash
+dash -n skills/devflow/assets/scripts/opsx-validate.sh   # helper scripts must parse as POSIX sh
+# Version drift: all four lines must show the same version
+grep -n 'version' skills/devflow/SKILL.md .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
+```
+
 All of them must pass. The Codex validator rejects frontmatter keys outside `name`, `description`, `license`, `allowed-tools`, and `metadata`, so requirements go in the `SKILL.md` body, not in a `compatibility` field. `docs/skills-best-practices.md` lists the full toolchain, including the Anthropic skill-creator validator.
 
 ### Skill And Plugin Integration Testing
@@ -115,6 +123,12 @@ Use `claude --debug` to troubleshoot plugin loading issues.
 
 `AGENTS.md` carries the long-form version of this guidance (marketplace schema, release/tag steps, troubleshooting) for non-Claude agents. When a process changes, update it there too rather than letting the two files diverge.
 
+### Cross-References Between Skill Files
+
+References link to each other's headings by anchor (`check.md#configuration-format`, `../SKILL.md#core-principles`, `#the-validation-gate`). Renaming a heading silently breaks those links, so grep `skills/devflow` for the old anchor before renaming one. Workflows also cross-call each other (`dev` reads `check`, `worktrees`, and `openspec`), so a behavior change in one reference often needs a matching edit in another.
+
+`CHANGELOG.md` uses SemVer with an `## [Unreleased]` section and `Added` / `Changed` / `Fixed` subsections; entries describe behavior changes as users see them.
+
 ### Adding a New Workflow
 
 1. Add the detailed workflow under `skills/devflow/references/<workflow>.md`
@@ -125,7 +139,7 @@ Use `claude --debug` to troubleshoot plugin loading issues.
 ### Adding Commands and Skills
 
 - **Command**: Create `.md` file in `commands/` with YAML frontmatter and delegate behavior to the skill. `argument-hint` is singular and takes one string (`"<pr-number> [--fix-issues]"`); Claude Code silently drops unknown keys, so a misspelled field just shows no hint.
-- **`allowed-tools` pre-approves, it does not restrict.** Every tool stays callable; the listed ones only skip the permission prompt. Grant only what the workflow should run without asking, scope Bash to command patterns (`Bash(gh pr view:*)`), and never grant bare `Bash` to a workflow that may execute untrusted code, such as reviewing a PR, which can come from a fork. A pattern is a prefix match, so it also approves every flag after it: never pre-approve by prefix a command whose flags can execute code or write files, such as `git fetch` (`--upload-pack`) or `git log`/`git diff` (`--output`). For such a command, grant the exact invocation without `:*` (`Bash(git remote -v)`), which approves nothing else. Use `disallowed-tools` to actually forbid a tool.
+- **`allowed-tools` pre-approves, it does not restrict.** Every tool stays callable; the listed ones only skip the permission prompt. Grant only what the workflow should run without asking, scope Bash to command patterns (`Bash(gh pr view:*)`), and never grant bare `Bash` to a workflow that may execute untrusted code, such as reviewing a PR, which can come from a fork. A pattern is a prefix match, so it also approves every flag after it: never pre-approve by prefix a command whose flags can execute code or write files, such as `git fetch` (`--upload-pack`) or `git log`/`git diff` (`--output`). For such a command, grant the exact invocation without `:*` (`Bash(git remote -v)`), which approves nothing else. Use `disallowed-tools` to actually forbid a tool. `dev` and `check` keep bare `Bash` on purpose, because they run the project's own commands on request; `review-pr` must not.
 - **Skill**: Create `skills/<skill-name>/SKILL.md` with `name` (lowercase-hyphen, max 64 chars) and `description` (must include trigger terms, max 1024 chars).
 
 ## Code Style
