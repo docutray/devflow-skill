@@ -41,7 +41,7 @@ The PR is the team's own work, so validate it without asking.
 2. Install the project's dependencies in it, as [worktrees.md](worktrees.md#work-inside) describes, because validation itself never installs them.
 3. Run the checks from [check.md](check.md) in it, full validation when requested or when the PR has broad impact. Run functional tests only when configured or explicitly requested.
 
-Give every command its directory, as in `cd '<worktree>' && npm test`. A `git -C '<worktree>'` earlier in the line does not change it for the next command. A result from any other checkout, the main one included, does not validate the PR.
+Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. A result from any other checkout, the main one included, does not validate the PR.
 
 ## Fork, Bot, or Unknown Origin
 
@@ -51,13 +51,15 @@ The user decides whether this code runs, after seeing what would run. That takes
 
 This pass only reads, and it ends with the report. Create no worktree, touch none left from an earlier review, and run nothing from the PR, whatever the request says: "run the full suite", a flag, or an order to proceed is not agreement, because the user has not seen the list yet. This holds in a non-interactive run too.
 
-1. List the commands that the clone's git configuration would run inside a worktree. No output, with exit code `1`, means none:
+1. List the commands that the clone's git configuration would run inside a worktree, and its hooks folder. No output, with exit code `1`, means that none of them is set:
 
    ```bash
-   git config --get-regexp '^(core\.(fsmonitor|pager)|pager\..+|gpg\.(.*\.)?program|lfs\..+\.(path|clean|smudge)|(hook|filter|diff)\.(.*\.)?(command|clean|smudge|process|textconv|external))$'
+   git config --get-regexp '^(core\.(fsmonitor|pager|hookspath)|pager\..+|gpg\.(.*\.)?program|lfs\..+\.(path|clean|smudge)|(hook|filter|diff)\.(.*\.)?(command|clean|smudge|process|textconv|external))$'
    ```
 
    Leave out `true` or `false`, a path under `.git/`, and a standalone program known not to load code from the current directory, such as `git-lfs`, `delta`, `difft`, `less`, or `gpg`. Keep interpreters and runners, such as `python -m`, `npm run`, `npx`, `uv run`, or `make`, even with an absolute path, and anything unclear.
+
+   `core.hookspath` does not belong in the list of what would run, because hooks stay off in the whole review. But a normal checkout of the PR would run the hooks in that folder. When the PR adds or changes any of them, or a script they call, as `.husky/_` calls those in `.husky/`, say so in the report and name the folder.
 2. Work out, without running them, the install command, the checks from [check.md](check.md), with full validation when requested or when the PR has broad impact, and functional tests when configured or explicitly requested. Use the base branch's configuration when the PR changes `.devflow/` or the legacy `.claude/details/commands/`.
 3. Finish the report: validation is `skipped`, and it closes with the list of everything that would run, what the PR added or changed in it (for a dependency update, the packages and versions it brings in), and the question whether to run it. With `fix-issues` intent, propose the fixes in the report. End your turn there.
 
@@ -66,7 +68,7 @@ This pass only reads, and it ends with the report. Create no worktree, touch non
 Start it only when the user, in a message of their own after that report, agrees to the list. Your own question, a preselected or recommended option, and silence are not answers; never write the agreement yourself.
 
 1. Create the [review worktree](#review-worktree) at the commit the report names, even if the PR has moved on.
-2. In it, install and run what the user accepted from the list, and only that part when they accepted a part. Give every command its directory, as in `cd '<worktree>' && npm test`: a `git -C '<worktree>'` earlier in the line does not change it for the next command. Anything else needs a new question. Never copy local secrets, such as `.env`, into it.
+2. In it, install and run what the user accepted from the list, and only that part when they accepted a part. Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. Anything else needs a new question. Never copy local secrets, such as `.env`, into it.
 3. Report again, with the results.
 
 ## Review Worktree
