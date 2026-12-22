@@ -8,6 +8,7 @@ allowed-tools:
   - Bash(gh label list:*)
   - Bash(gh issue view:*)
   - Bash(gh issue list:*)
+disable-model-invocation: true
 argument-hint: "<epic-name> [--priority=low|medium|high|critical] [--target-version=X.Y.Z] [--epic-branch]"
 ---
 

@@ -7,6 +7,7 @@ allowed-tools:
   - Glob
   - Grep
   - Bash
+disable-model-invocation: true
 argument-hint: "[issue#<number>] [--branch=name] [--draft] [--worktree]"
 ---
 

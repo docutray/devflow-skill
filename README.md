@@ -1,6 +1,6 @@
 # DevFlow Skill
 
-Portable Agent Skill for agile development workflows with GitHub integration. The skill is the product: Codex, Claude Code, and any other Agent Skills client are equally supported and behave identically.
+Portable Agent Skill for agile development workflows with GitHub integration. The skill is the product: Codex, Claude Code, and any other Agent Skills client are equally supported and follow the same workflows.
 
 ## Installation
 
@@ -53,7 +53,7 @@ Use DevFlow to review PR #45 and fix any blocking issues.
 
 ### Optional Claude Code Shortcuts
 
-Installing the Claude Code plugin additionally registers namespaced slash commands. They are thin wrappers over the same skill and add no behavior, so they are entirely optional:
+Installing the Claude Code plugin additionally registers namespaced slash commands. They are thin wrappers over the same skill, and entirely optional. The workflow is the same either way. What a command adds is that Claude Code does not ask for permission for the tools the command lists, such as every shell command in `/devflow:dev` and `/devflow:check`. Claude never starts one by itself: when you ask in plain language, it loads the skill, and asks for permission as your settings say:
 
 ```bash
 /devflow:devflow-setup

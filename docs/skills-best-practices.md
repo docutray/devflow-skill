@@ -307,7 +307,7 @@ Inputs to this audit:
 - OpenSpec skills are resolved at run time by purpose, with a CLI fallback and an announcement of the chosen path. This matches the Codex skill-creator rule to refer to other skills only when they are available.
 - Command inference prefers the project's own scripts and CI, and package-manager detection uses lockfiles.
 - Approval and autofix require matching user intent.
-- Claude wrappers are thin and delegate all behavior to the references. Configuration lives in the client-neutral `.devflow/`.
+- Claude wrappers are thin and delegate the workflow to the references. What they add is `allowed-tools`, and since the change after 2.7.1 only the user can start one. Configuration lives in the client-neutral `.devflow/`.
 
 ### Gaps
 
@@ -350,5 +350,6 @@ Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunis
 
 ### Decisions Kept On Purpose
 
-- **`commands/` stays as Claude Code wrappers for now.** `commands/` is the older format but still supported. Moving the wrappers into `skills/` would publish them through `npx skills` and add seven descriptions that compete with `devflow` for auto-triggering. If they are ever migrated, put them outside the scanned `skills/` tree, list them in the marketplace `skills` array, and set `disable-model-invocation: true`.
+- **`commands/` stays as Claude Code wrappers for now.** `commands/` is the older format but still supported. Moving the wrappers into `skills/` would publish them through `npx skills`. If they are ever migrated, put them outside the scanned `skills/` tree and list them in the marketplace `skills` array.
+- **The wrappers set `disable-model-invocation: true`.** Claude Code treats a command file as a skill, so without it the seven descriptions compete with `devflow` in `commands/` too: in all 22 Claude Code runs for 2.7.1, Claude started a wrapper from plain language, and with it the wrapper's `allowed-tools`. The cost is more permission prompts when the user does not type the command.
 - **No `plugin.json`.** The marketplace entry acts as the manifest for both Claude Code and Codex. Adding one makes `claude plugin validate --strict .` fail here for two reasons: the entry combines `strict: false` with `skills`, which conflicts with a `plugin.json`, and the check then also warns about the root `CLAUDE.md`, which this repository needs for its contributors. It becomes necessary only for the agent-plugins.org portable format, or to run `claude plugin eval` on the repository itself. In that case remove `strict: false`, or stop declaring components in the entry.

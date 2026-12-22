@@ -137,6 +137,7 @@ allowed-tools:
   - Read
   - Bash(git status:*)
   - WebSearch
+disable-model-invocation: true
 argument-hint: "<arg1> [--flag]"
 ---
 
@@ -152,7 +153,7 @@ argument-hint: "<arg1> [--flag]"
 - `@file` - Reference file content
 - `${CLAUDE_PLUGIN_ROOT}` - Plugin installation directory
 
-Keep command bodies as thin wrappers that read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md` and the relevant reference file. Claude Code exposes these as `/devflow:<command-file-name>`, for example `commands/dev.md` becomes `/devflow:dev`.
+Keep command bodies as thin wrappers that read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md` and the relevant reference file. Claude Code exposes these as `/devflow:<command-file-name>`, for example `commands/dev.md` becomes `/devflow:dev`. Every wrapper sets `disable-model-invocation: true`: its `allowed-tools` apply however it starts, so only the user may start it, by typing the command. In plain language, Claude Code loads the skill, which approves nothing in advance.
 
 ### Skills
 
