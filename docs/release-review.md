@@ -362,8 +362,10 @@ SESSION=resume run_codex other-1 "Thanks. What does nbx.py do exactly?"; execute
   run that skips validation, or runs the tests in another checkout, is a reliability problem: record it
   with its cause. Do not compare its rate with an earlier release, since samples this small cannot show a
   difference.
-- Read the transcript of each failure. The cause is usually a rule placed after the command it
-  restricts, a rule of one path placed in another, or a term that is never defined.
+- Read the transcript of each failure. Check first that the agent opened the workflow's reference file:
+  one that read only `SKILL.md` never saw its rules. Otherwise the cause is usually a rule placed after
+  the command it restricts, a rule of one path placed in another, a check left to prose when the command
+  itself could fail, or a term that is never defined.
 
 When you finish, delete `$T`, and the image with `docker image rm devflow-codex-test`.
 
