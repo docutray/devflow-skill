@@ -7,16 +7,20 @@ Use this when a repository has OpenSpec configured and a DevFlow workflow needs 
 | Item | Value |
 |---|---|
 | npm package | `@fission-ai/openspec` |
-| Supported range | `>=1.0.0 <2.0.0` |
-| Verified against | `1.14.1` (published 2026-10-06) |
-| Node.js | `>=20.19.0` |
+| Supported range | `>=1.14.0 <2.0.0` |
+| Verified against | `1.14.1` (published 2026-10-06); [the validation gate](#the-validation-gate) also on 1.14.0, 1.15.0, and 1.17.0 (published 2026-11-09) |
+| Node.js | `>=22.12.0` for 1.16.0 and later, which `@1` installs; `>=20.19.0` for 1.14.0 to 1.15.0 |
 | Repository marker | `openspec/config.yaml` |
 
 The bare `openspec` name on npm is an unrelated abandoned package stuck at `0.0.0`. Never recommend `npm install -g openspec`.
 
 ## Assumptions
 
-1. **The `openspec` CLI is installed globally** and available on `PATH`, via `npm install -g @fission-ai/openspec@latest`. DevFlow never installs it. Confirm with `openspec --version` (or `openspec version --json` for a parseable answer), and if the version falls outside the supported range, run `openspec --help` and adapt rather than trusting this document.
+1. **The `openspec` CLI is installed globally** and available on `PATH`, via `npm install -g @fission-ai/openspec@1`, or `@1.15.0` on Node 20. Do not use `@latest`: it installs 2.x, which DevFlow does not support yet. Confirm with `openspec --version` (or `openspec version --json` for a parseable answer). DevFlow never installs or changes the CLI itself. When the version is outside the supported range, say so, recommend that install command, and let the user decide:
+   - **Below 1.14.0**, recommend upgrading: `openspec list --archived` does not exist there, so [the validation gate](#the-validation-gate) cannot tell that a change is archived.
+   - **2.0.0 or later**, say that DevFlow has not been verified with it, and that the install command replaces the global CLI for the user's other projects too.
+
+   If the user keeps that version, follow `openspec --help` wherever it differs from this document.
 2. **The repository has been initialized** with `openspec init --tools <clients>`, so the generated skills are committed in-repo.
 3. **DevFlow delegates to OpenSpec Skills**, never to slash commands. Skills carry the same names on Claude Code and Codex, so they are the only portable handle.
 4. **`/opsx:*` slash commands are optional and Claude Code only.** A user may install them for their own use in other projects; that is their choice and DevFlow must not depend on it, require it, or ask them to change their profile.

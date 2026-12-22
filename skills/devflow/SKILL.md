@@ -11,7 +11,7 @@ metadata:
 
 DevFlow is a portable workflow for turning ideas into GitHub issues, implementing them, validating changes, and reviewing pull requests with a consistent engineering process. Every workflow is driven by natural language, for example "Use DevFlow to implement issue #123".
 
-Requirements: git, and the GitHub CLI (`gh`) for issue and PR workflows. Optional: web access for research, and the OpenSpec CLI (`@fission-ai/openspec` 1.x) in repositories that use OpenSpec.
+Requirements: git, and the GitHub CLI (`gh`) for issue and PR workflows. Optional: web access for research, and the OpenSpec CLI (`@fission-ai/openspec` `>=1.14.0 <2.0.0`) in repositories that use OpenSpec.
 
 ## Workflow Map
 
