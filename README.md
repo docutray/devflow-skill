@@ -102,7 +102,7 @@ cd devflow-skill
 npx skills add . --skill devflow
 
 # Claude Code local marketplace test
-/plugin marketplace add .
+/plugin marketplace add ./
 /plugin install devflow@docutray-skills
 ```
 

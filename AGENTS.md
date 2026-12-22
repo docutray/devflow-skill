@@ -58,7 +58,7 @@ git clone https://github.com/docutray/devflow-skill
 cd devflow-skill
 
 # Add as local marketplace in Claude Code
-/plugin marketplace add .
+/plugin marketplace add ./
 
 # Install plugin for testing
 /plugin install devflow@docutray-skills
