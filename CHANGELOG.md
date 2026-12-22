@@ -9,10 +9,14 @@ This project follows Semantic Versioning.
 ### Changed
 - Validation never installs project dependencies, tools, or toolchains, and never uses a fixing
   flag; a script that does either itself, such as `lint` with `--fix`, is replaced by its underlying
-  tool. A check whose dependencies or tool are missing, configured or inferred, is `skipped` with the
-  install command, whatever its exit code; `126` and `127` still mean broken configuration for a
-  wrong command or a missing script. The Ruby rule no longer runs `bundle install`, `uv run` uses `--no-sync`, npm tools run
-  through `npm exec --no --`, and pnpm fails instead of installing when `node_modules` is stale.
+  tool. A check whose tool or declared dependencies are not installed, configured or inferred, is
+  `skipped` with the install command, whatever its exit code. A missing module that the project
+  does not declare, or that is still missing after the install, is a `fail`. `126` and `127` still
+  mean broken configuration for a wrong command or a missing script. The Ruby rule no longer runs
+  `bundle install`, `uv run` uses `--no-sync`, npm tools run through `npm exec --no --`, and pnpm
+  fails instead of installing when `node_modules` is stale.
+- The development workflow installs missing dependencies and re-runs a check that was `skipped` for
+  them. A check that still cannot run is named in the PR and does not block archiving.
 - PR review installs the project's dependencies in its worktree before validating. For a fork PR
   this still needs the user's agreement first.
 - `fast` now means the same for every ecosystem: the default test command plus the static checks
@@ -22,7 +26,8 @@ This project follows Semantic Versioning.
   - Node: the package manager comes from `packageManager`, then `devEngines.packageManager`, then
     the lockfile. Scripts that only the workspace packages define run across them. `tsc` runs only
     when TypeScript is installed in the project, and uses `-b` when `tsconfig.json` has
-    `references`; when that prints TS6310, the type check relies on the build script or is `skipped`.
+    `references`; when TS6310 is the only error it prints, the type check relies on the build
+    script or is `skipped`.
   - Python: adds PDM, Hatch, `.venv` and `venv` directories, an already active environment, and
     `ruff format --check`. A `pytest` run that collects no tests is a `warning`.
   - Go: adds `gofmt -l`, a configured `golangci-lint`, and `go.work` workspaces, and never triggers
