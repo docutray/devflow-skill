@@ -21,7 +21,7 @@ Claude Code can install the skill the same way as above. The marketplace plugin 
 
 ## Version
 
-Current version: `2.7.0`
+Current version: `2.7.1`
 
 ## What DevFlow Provides
 
@@ -102,8 +102,8 @@ cd devflow-skill
 npx skills add . --skill devflow
 
 # Claude Code local marketplace test
-/plugin marketplace add .
-/plugin install devflow@local
+/plugin marketplace add ./
+/plugin install devflow@docutray-skills
 ```
 
 Validate manifests:
