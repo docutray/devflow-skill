@@ -49,7 +49,10 @@ This project follows Semantic Versioning.
   each package manager gets its own install command, with `--immutable` only for Yarn 2 and later.
 - Python template: commands no longer use `source`, which fails under shells such as dash.
 - PR review passes `-c core.hooksPath=/dev/null` to every git command that creates, removes, or runs
-  inside its worktree, so a hook script committed in the PR no longer runs there.
+  inside its worktree, so a hook script committed in the PR no longer runs there. When the clone's
+  git configuration runs other files by a relative path, such as a filter or a diff driver, a fork
+  PR's worktree is created only after the user agrees. The Claude Code command no longer
+  pre-approves `git status`, which could run there without that flag.
 - The supported OpenSpec range is `>=1.14.0 <2.0.0`, and the documented install command uses `@1`
   instead of `@latest`, which installs the unsupported 2.x. OpenSpec 1.16.0 and later need Node
   >= 22.12.0; on Node 20, install `@1.15.0`. Below 1.14.0 the validation gate cannot recognize an

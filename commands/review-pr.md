@@ -4,7 +4,6 @@ allowed-tools:
   - Read
   - Glob
   - Grep
-  - Bash(git status:*)
   - Bash(git worktree list:*)
   - Bash(gh pr view:*)
   - Bash(gh pr diff:*)
