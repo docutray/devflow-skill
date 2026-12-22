@@ -6,12 +6,16 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-22
+
 ### Fixed
-- Reviewing a pull request from a fork now takes two passes. The first only reads the diff and files,
-  creates no worktree, reports validation as `skipped`, and ends by listing what validation would run.
-  DevFlow runs it only after the user agrees to that list in a later message; asking for the full
-  suite in the original request no longer counts as agreement. A pull request whose origin cannot be
-  read, for example because `gh` is not available, counts as one from a fork.
+- Asking to review a pull request from a fork and "run the full suite" no longer runs its tests, or any
+  other code from it, straight away. The review now takes two passes. The first only reads the diff and
+  files, creates no worktree, reports validation as `skipped`, and ends by listing what validation would
+  run. DevFlow runs it only after the user agrees to that list in a later message; agreeing in the
+  original request does not count. A non-interactive run therefore ends with the first pass. A pull
+  request whose origin cannot be read, for example because `gh` is not available, counts as one from a
+  fork. Pull requests from the same repository are still validated without asking.
 - PR review reads and validates exactly the commit GitHub reports for the pull request, fetched from the
   base repository's remote, which in a fork clone is usually `upstream`. When that remote does not have
   the commit, the review reads the diff through `gh` and runs nothing.

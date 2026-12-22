@@ -311,7 +311,7 @@ Inputs to this audit:
 
 ### Gaps
 
-Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunistic. Rows marked **Fixed** were confirmed at `189d275`, except rows 17, 25, and 28, which were fixed after it. The rest are open. Rows 22 to 31 are new in this audit. Row 32 comes from the [release review](release-review.md) after 2.7.0.
+Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunistic. Rows marked **Fixed** were confirmed at `189d275`, except rows 17, 25, and 28, which were fixed after it. The rest are open. Rows 22 to 31 are new in this audit. Row 32 comes from the [release review](release-review.md) of 2.7.1.
 
 | # | P | Finding | Where | Recommended fix |
 |---|---|---|---|---|
@@ -342,8 +342,8 @@ Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunis
 | 25 | P1 | **Fixed in 2.7.0.** The range is now `>=1.14.0 <2.0.0` and the install command uses `@1`, which needs Node 22.12.0 or later since 1.16.0. DevFlow supported OpenSpec `<2.0.0` but told users to install `@latest`, now 2.4.2, which needs Node 22.20.0 or later. The lower bound was wrong too: `openspec list --archived`, which the gate uses, is missing in the releases tested before 1.14 (1.0.0, 1.5.0 to 1.13.2) and works in 1.14.0 and 1.14.1. | `references/openspec.md`, `references/setup.md` | Install `@fission-ai/openspec@1` and raise the lower bound to 1.14.0. |
 | 26 | P2 | An epic retry after a failed branch push has no path that reuses the local branch: the branch is pushed before any issue exists, but reuse is allowed only once the epic issue does. | `references/epic.md` | Reuse a local epic branch that the base repository does not have yet, with or without an epic issue. |
 | 27 | P2 | Setup does not say to enable `opsx_validate` when OpenSpec is configured. | `references/setup.md` | Enable the entry when `openspec/config.yaml` exists. |
-| 28 | P2 | **Fixed after 2.7.0.** `devflow@local` fails, because the marketplace is named `docutray-skills`. | `README.md`, `AGENTS.md`, `CLAUDE.md` | Use `devflow@docutray-skills`. |
-| 29 | P2 | `AGENTS.md` lacks the portability boundary and allows trailing commas in JSON. Its upgrade and release steps, which did not match what works, were corrected after 2.7.0. | `AGENTS.md` | Copy the boundary from `CLAUDE.md` and require strict JSON. |
+| 28 | P2 | **Fixed in 2.7.1.** `devflow@local` fails, because the marketplace is named `docutray-skills`. | `README.md`, `AGENTS.md`, `CLAUDE.md` | Use `devflow@docutray-skills`. |
+| 29 | P2 | `AGENTS.md` lacks the portability boundary and allows trailing commas in JSON. Its upgrade and release steps, which did not match what works, were corrected in 2.7.1. | `AGENTS.md` | Copy the boundary from `CLAUDE.md` and require strict JSON. |
 | 30 | P2 | `README.md` does not cover `.devflow/` configuration, prerequisites, or upgrading. | `README.md` | Add a short section for each. |
 | 31 | P2 | There is no CI, and `CLAUDE.md` and `AGENTS.md` omit the `./commands` validation. | repo, `CLAUDE.md`, `AGENTS.md` | Run the validation toolchain in a GitHub Actions workflow, and add the missing command to both files. |
 | 32 | P2 | With a small model, 13 of 30 first reports on a fork PR were incomplete, 12 of them because of the list of what would run (Codex, gpt-6-luna at low effort; see [Results](release-review.md#results)). In two runs the user agreed to such a report, and the agent then ran a test command that it had not named. | `references/review-pr.md` | When no test command has been worked out, there is nothing to agree to yet: read the manifest first, then write the list. Measure the change in Codex. |

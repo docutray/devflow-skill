@@ -12,7 +12,7 @@ This is a **portable Agent Skill repository** maintained by the Docutray organiz
 
 | Skill | Version | Description | Category |
 |--------|---------|-------------|----------|
-| `devflow` | 2.7.0 | Complete agile development workflow with GitHub integration | development |
+| `devflow` | 2.7.1 | Complete agile development workflow with GitHub integration | development |
 
 ## Repository Structure
 
@@ -264,7 +264,7 @@ Never grant bare `Bash` or `Edit` to a workflow that may handle untrusted conten
 
 ## Release Process
 
-Nothing is pushed directly to `main`; a release is its own pull request. [docs/release-review.md](docs/release-review.md) covers the review and the tests that come before it.
+Nothing is pushed directly to `main`; a release is its own pull request, except that a security fix may be released in the same pull request as the fix, from the fix's branch. [docs/release-review.md](docs/release-review.md) covers the review and the tests that come before it.
 
 1. **Create the branch** `release/vX.Y.Z` from the current `main`
 2. **Update version** in `skills/devflow/SKILL.md`, root `marketplace.json`, `README.md`, and the plugin table above

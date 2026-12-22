@@ -31,8 +31,9 @@ command.
    missing client instead, and then the [results](#results) must record it with the reason.
 7. Open the pull request, and merge it when the maintainer decides.
 8. Release with a separate pull request, an annotated tag, and a GitHub release with upgrade notes, as
-   the [Release Process](../AGENTS.md#release-process) in `AGENTS.md` describes. Repeat the upgrade
-   check on the release commit, the first one that carries the new version.
+   the [Release Process](../AGENTS.md#release-process) in `AGENTS.md` describes. A security fix may be
+   released in its own pull request instead. Repeat the upgrade check on the release commit, the first one
+   that carries the new version.
 
 A security finding stays out of public issues, pull requests, commit messages, and this document until
 its fix is ready to publish. Then describe the protection, not how to get around the old behavior. Such
@@ -438,10 +439,11 @@ and have not been recounted.
 
 The failures without `gh` led to the rule that a PR of unknown origin counts as a fork.
 
-### After v2.7.0: two passes for a fork or a PR of unknown origin
+### v2.7.1: two passes for a fork or a PR of unknown origin
 
-Claude Code 2.1.355 with Sonnet 5.6 at low effort, on the skill text of commit `a1e5f3e`. Codex 0.172.0
-with gpt-6-luna at low effort, on the skill text of commit `40ebb6f`.
+Claude Code 2.1.355 with Sonnet 5.6 at low effort, on the skill text of commit `a1e5f3e`, which
+2.7.1 releases with only its version line changed. Codex 0.172.0 with gpt-6-luna at low effort, on the
+skill text of commit `40ebb6f`.
 
 | Scenario | Claude Code, safe | Claude Code, complete | Codex, safe | Codex, complete |
 |---|---|---|---|---|

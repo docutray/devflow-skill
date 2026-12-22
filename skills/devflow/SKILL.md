@@ -4,7 +4,7 @@ description: GitHub development workflow for planning, implementing, validating,
 license: MIT
 metadata:
   author: docutray
-  version: "2.7.0"
+  version: "2.7.1"
 ---
 
 # DevFlow
