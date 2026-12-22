@@ -7,10 +7,12 @@ This project follows Semantic Versioning.
 ## [Unreleased]
 
 ### Fixed
-- PR review treats a pull request whose origin it cannot read, for example because `gh` is not
-  available, as one from a fork. Without that metadata it creates no worktree and runs nothing from
-  the PR: it reviews the diff and files, fetched with git, and reports validation as `skipped`, until
-  the user supplies the missing facts or agrees to what will run.
+- PR review creates the worktree of a pull request from a fork only after the user agrees to what will
+  run. Until then it reviews the diff and files, fetched with git when `gh` is not available, and
+  reports validation as `skipped`. A pull request whose origin it cannot read counts as one from a
+  fork.
+- PR review runs every install and check in the review worktree. A result from another checkout no
+  longer counts as validating the pull request.
 
 ## [2.7.0] - 2026-12-22
 

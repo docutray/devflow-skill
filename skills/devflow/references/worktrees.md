@@ -53,7 +53,7 @@ git -C "<root>" worktree add "<root>/.devflow/worktrees/<sanitized-branch>" <exi
 
 Keep `--no-track` on a new branch. Without it the branch tracks `origin/<base-branch>`, so a bare `git push` refuses to push, or with `push.default=upstream` pushes the work onto the base branch. Push the new branch the first time with `git push -u origin <branch>`.
 
-A PR under review gets a detached worktree at the reviewed commit instead, as [review-pr.md](review-pr.md) describes, so it works for forks and never competes with a branch checked out elsewhere. Create it with the command given there, which runs without hook scripts; the worktrees of your own branches keep theirs.
+A PR under review gets a detached worktree at the reviewed commit instead, so it works for forks and never competes with a branch checked out elsewhere. For a fork, it exists only after the user agrees, as [review-pr.md](review-pr.md) describes. Create it with the command given there, which runs without hook scripts; the worktrees of your own branches keep theirs.
 
 `<root>` is the absolute path the Main Checkout snippet printed. Substitute it literally; a shell variable does not survive from one command to the next.
 
