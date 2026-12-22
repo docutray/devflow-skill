@@ -7,10 +7,11 @@ This project follows Semantic Versioning.
 ## [Unreleased]
 
 ### Fixed
-- PR review creates the worktree of a pull request from a fork only after the user agrees to what will
-  run. Until then it reviews the diff and files, fetched with git when `gh` is not available, and
-  reports validation as `skipped`. A pull request whose origin it cannot read counts as one from a
-  fork.
+- Reviewing a pull request from a fork now takes two passes. The first only reads the diff and files,
+  creates no worktree, reports validation as `skipped`, and ends by listing what validation would run.
+  DevFlow runs it only after the user agrees to that list in a later message; asking for the full
+  suite in the original request no longer counts as agreement. A pull request whose origin cannot be
+  read, for example because `gh` is not available, counts as one from a fork.
 - PR review runs every install and check in the review worktree. A result from another checkout no
   longer counts as validating the pull request.
 
