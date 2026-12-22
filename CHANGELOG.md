@@ -6,6 +6,8 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-22
+
 ### Changed
 - **Claude Code will ask for more permissions when you do not type the command.** Claude no longer starts
   a `/devflow:*` command by itself. When you ask in plain language, it loads the skill, which approves no
