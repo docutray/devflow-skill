@@ -16,10 +16,14 @@ Two rules hold for every check, configured or inferred:
 
 When a configured command or project script does either itself, such as a `lint` script containing `--fix`, run the underlying tool without that step or flag instead, and mention it in the report.
 
-Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. In a PR review worktree, add the two `-c` options from [review-pr.md](review-pr.md#review-worktree) to each git command:
+Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. Keep both `-c` options, which keep git from running hooks:
 
 ```bash
-{ git status --short; git diff --no-ext-diff --no-textconv HEAD; git ls-files -z --others --exclude-standard | xargs -0 cksum; } > '<temporary file>'
+{
+  git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit status --short
+  git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit diff --no-ext-diff --no-textconv HEAD
+  git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit ls-files -z --others --exclude-standard | xargs -0 cksum
+} > '<temporary file>'
 ```
 
 When a check changed a file that was there before, report that check as `warning`, whatever its exit code, and name the files: a tool that fixes as it goes can exit `0` for code that did not pass. When checks ran in parallel and you cannot tell which one did it, say so. Mention new files in the notes. Never revert any of it, because the files may also hold the user's own work. `git status` alone is not enough: it prints the same line for a file that was already modified.
