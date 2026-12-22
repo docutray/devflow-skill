@@ -492,11 +492,10 @@ Each result is runs that passed / runs made. A run counts only if every turn fin
 
 ### v2.7.2
 
-The runs on `1d5600f` led to two changes in the text, `2ef33e2` and `5816669`. Codex ran neither, because of
-the account's usage limit. Its latest results are those of
-[v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
+The runs on `d40ba2d` led to two changes in the text, `6accb73` and `b5ffb11`. Codex ran neither. Its
+latest results are those of [v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
 
-#### Commit `5816669`
+#### Commit `b5ffb11`
 
 With both changes, the review reads the name of the hooks folder together with its value, and runs its commands
 in the worktree in a subshell, the comparison before and after the checks included. 2.7.2 releases this text with
@@ -517,10 +516,11 @@ reports it. Every turn finished. Only the scenarios that the changes affect were
 - No run had a `getcwd` error, and all four reviews of a same-repository PR removed their worktree. The second
   pass kept its own because of the untracked `__pycache__`, and said so.
 - `loaded` printed only `devflow:devflow` in all nine.
-- One miss, not counted as incomplete: the list in the git filter run leaves out the `diff` and `ls-files` of the
-  comparison.
+- Smaller misses, not counted as incomplete: two of the five lists of what would run leave out git commands. The
+  one in the git filter run has no `diff`, `ls-files`, or `worktree remove`, and one on the hooks path has no
+  `reflog`.
 
-#### Commit `1d5600f`
+#### Commit `d40ba2d`
 
 Claude Code 2.1.356 with Sonnet 5.6 at low effort, on 2026-12-22: 28 runs, 30 turns, 3.99 USD as Claude Code
 reports it. Every turn finished.
