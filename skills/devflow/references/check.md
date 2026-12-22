@@ -16,12 +16,43 @@ Two rules hold for every check, configured or inferred:
 
 When a configured command or project script does either itself, such as a `lint` script containing `--fix`, run the underlying tool without that step or flag instead, and mention it in the report.
 
+Before the first check, a focused test included, look for worktrees inside the checkout as [Worktrees Inside the Checkout](#worktrees-inside-the-checkout) describes: some tools would run their code.
+
 1. Resolve the `check` configuration as described in [Configuration](../SKILL.md#configuration). When it exists, run its enabled validations as described in [Configuration Format](#configuration-format).
 2. If no config exists, infer checks from the repository as described in [Inferred Checks](#inferred-checks).
 3. Run independent validations in parallel when the client supports parallel tool execution. Otherwise run them sequentially and preserve the same report format.
 4. Include the OpenSpec validation gate only when `openspec/config.yaml` is present, and skip it when its configured entry is disabled. It validates the branch's change, only the main specs once that change is archived, or the main specs and every active change when the branch names none, and exits `2` for broken configuration rather than `1`; [The Validation Gate](openspec.md#the-validation-gate) defines how it picks its target and how to report each exit code.
 5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. One exception, for every check except the OpenSpec gate: when the output shows that a tool, or a dependency declared in the project's manifest or lockfile, is not installed, report `skipped` with the install command, whatever the exit code. A missing module that the project does not declare, or that is still missing after the install, is a `fail`. `126` and `127` then remain for a wrong command or a missing script. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
 6. If failures occur and the user requested implementation or autofix, fix only failures the current branch's changes caused, never another person's OpenSpec change or a spec the branch did not touch, and re-run the relevant checks. Stop after two fix attempts per check and report what still fails.
+
+## Worktrees Inside the Checkout
+
+DevFlow keeps worktrees, a PR's review worktree among them, inside the main checkout. Git ignores them, but several tools do not, and then run another branch's tests or report its files. From the root of the checkout being validated:
+
+```bash
+find .devflow/worktrees .claude/worktrees -mindepth 1 -maxdepth 1 -type d 2>/dev/null
+```
+
+When it prints nothing, there is nothing to exclude. Otherwise keep every check, configured or inferred, out of the folders it names. For `.claude/worktrees`, repeat the option with that path; for Bandit, flake8, and Pylint (`.claude`), add it to the same option after a comma:
+
+| Tool | Add to the command | Permanent setting |
+|---|---|---|
+| Vitest | `--exclude '.devflow/worktrees/**'` | `test.exclude`, after `...configDefaults.exclude` |
+| Jest | `--modulePathIgnorePatterns '<rootDir>/.devflow/worktrees/'`, last | `modulePathIgnorePatterns`, same value |
+| Mocha, when it searches from the root | `--ignore '.devflow/worktrees/**'` | `ignore` |
+| `deno test` | `--ignore=.devflow/worktrees` | `exclude` in `deno.json` |
+| ESLint | `--ignore-pattern '.devflow/worktrees/**'` | `globalIgnores(['.devflow/worktrees/'])` |
+| Biome | no option: name the source folders instead of `.` | `!.devflow/worktrees` in `files.includes`, after `**` |
+| Bandit | `./.devflow/worktrees` in the `-x` list | `exclude_dirs`, read only with `-c` |
+| flake8, isort | `--extend-exclude .devflow/worktrees`, `--extend-skip .devflow/worktrees` | `extend-exclude`, `extend_skip` |
+| Pylint | `--ignore=.devflow` | `ignore` |
+
+- On the command line, Jest's option replaces the list in the project's configuration, so repeat those values.
+- Keep each path relative to the project's root, as above. A pattern that matches `.devflow/worktrees/` anywhere in a path can also exclude everything when the checks run inside a worktree.
+- For a package script, pass the option through: `npm run test -- <option>`, or `<pm> run test <option>` with pnpm, Yarn, or Bun, where an extra `--` can disable it. It reaches only the last command of the script, so when the tool is not that one, run the tool directly.
+- By default, pytest, mypy, Ruff, Black, Prettier, `tsc`, `node --test`, RuboCop, and the Go and Cargo commands stay out of these folders. A project setting can change that, such as a custom `norecursedirs` or `respect-gitignore = false`.
+- For any other tool that searches for files, find its own option, or give it the project's source folders. Listing first shows what it would run: `vitest list --filesOnly`, `jest --listTests`.
+- When a tool cannot be kept out, do not run it: report the check as `skipped`, name the worktrees, and say that a permanent setting or removing them solves it. Do not remove them yourself for this.
 
 ## Inferred Checks
 
