@@ -31,9 +31,9 @@ This project follows Semantic Versioning.
   worktree's history, such as those an amend replaced, do not keep it, but DevFlow names them, so that you
   can restore one. It no longer drops the record of worktrees whose folder is missing unless you confirm
   that the folder was deleted, because it may have been moved.
-- The review of a pull request from a fork reads the clone's hooks folder together with its name, and says so
-  when a normal checkout of the pull request would run hooks that it adds or changes. A report could claim
-  that no hooks folder was set.
+- The review of a pull request from a fork, from a bot, or of unknown origin reads the clone's hooks folder
+  together with its name, and says so when a normal checkout of the pull request would run hooks that it adds
+  or changes. A report could claim that no hooks folder was set.
 - PR review approves only the commit it reviewed. When the pull request changed in the meantime, it says so
   and does not approve.
 

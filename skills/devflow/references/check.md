@@ -16,7 +16,7 @@ Two rules hold for every check, configured or inferred:
 
 When a configured command or project script does either itself, such as a `lint` script containing `--fix`, run the underlying tool without that step or flag instead, and mention it in the report.
 
-Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. Keep both `-c` options, which keep git from running hooks:
+Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. Keep both `-c` options, which keep git from running hooks. In a worktree, put the `cd` and the whole block in a subshell, `(cd '<worktree>' && …)`, together with any check that you run in the same script:
 
 ```bash
 {
