@@ -76,14 +76,22 @@ Same repository, or a fork after the user's agreement:
 | To | Run |
 |---|---|
 | Create it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<root>' worktree add --detach '<worktree>' <commit>` |
-| See changes in it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' status --short` |
-| Remove it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<root>' worktree remove '<worktree>'` |
+| See changes in it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' status --short --ignored --untracked-files=normal` |
+| See whether anyone committed in it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' reflog --format='%h %gs'` |
+| Remove it, after the check below | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<root>' worktree remove '<worktree>'` |
 
 `<worktree>` is `<root>/.devflow/worktrees/review-pr-<number>`. Get `<root>`, and the ignore rule to apply first, from [worktrees.md](worktrees.md). When `<root>` cannot be resolved, create nothing and report validation as `skipped`.
 
 Every git command that creates, removes, or runs inside this worktree carries both `-c` options, your own `git status` and `git diff` included, and runs from the worktree's root, never from a subfolder. The first keeps git from running hook scripts: with a relative `core.hooksPath`, as Husky sets, git would use the hooks committed in the PR. The second keeps git from treating a folder in the PR as a repository with its own configuration.
 
-If the worktree is left from an earlier review, remove it first. When git refuses, because it holds fixes or other changes, leave it, name it in the report, and use `review-pr-<number>-<short commit>` instead.
+Before every removal, run the two commands that look into it, because git deletes ignored files and new commits without a word:
+
+- `status` must print nothing, or only ignored files (`!!`) that an install, a build, or a test run creates again. [Before Every Removal](worktrees.md#before-every-removal) says which files count.
+- `reflog` must print one line, with an id and nothing after it: the worktree is still at the commit it was created at. That commit is the PR's and is in no local branch, which is normal. More lines, or none, mean that someone may have committed there.
+
+When either shows something to lose, or git refuses, leave the worktree and name it in the report with what it holds.
+
+If the worktree is left from an earlier review, remove it first, after that check. When it has to stay, use `review-pr-<number>-<short commit>` instead.
 
 With `fix-issues` intent, make focused fixes in the worktree, re-run the relevant checks, and document what changed. Leave the fixes uncommitted, and never commit or push from this worktree, which is detached. When the user wants them on the PR, give them the path and `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' add -N <new files> && git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' diff --binary`, which includes new files and commits nothing, to apply on the PR's branch; a fork PR's fixes are the contributor's to apply.
 
@@ -128,4 +136,4 @@ Approve / Request changes / Comment only
 
 ## Completion
 
-If this review created a worktree, remove it as in [Review Worktree](#review-worktree), unless it holds fixes: then report its path, that the fixes are uncommitted, and how to see them. Never force the removal; when git refuses it for any reason, such as untracked test output, report the path and why. Report the final recommendation, the commands run, and any GitHub action taken. Then hand off: recommend merging when approved and surface any post-merge tasks recorded in the PR body, or return to the DevFlow development workflow when changes were requested.
+If this review created a worktree, remove it as in [Review Worktree](#review-worktree), the check included, unless it holds fixes: then report its path, that the fixes are uncommitted, and how to see them. Never force the removal; when the check finds something to lose, or git refuses for any reason, such as untracked test output, report the path and why. Report the final recommendation, the commands run, and any GitHub action taken. Then hand off: recommend merging when approved and surface any post-merge tasks recorded in the PR body, or return to the DevFlow development workflow when changes were requested.

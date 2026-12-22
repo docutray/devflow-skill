@@ -76,12 +76,26 @@ Each worktree needs its own dependency installation. Use the install command fro
 
 **For a PR review worktree**, add the two `-c` options from [review-pr.md](review-pr.md#review-worktree) to every git command here, and run git only from that worktree's root or `<root>`.
 
-After the PR is merged or the work is abandoned:
+After the PR is merged or the work is abandoned, find the worktree with `git -C '<root>' worktree list`.
+
+### Before Every Removal
+
+`git worktree remove` deletes ignored files, and commits that are on no branch, without a word. Look first:
 
 ```bash
-git -C '<root>' worktree list
-git -C '<root>' worktree remove '<root>/.devflow/worktrees/<name>'
+git -C '<path>' status --short --ignored --untracked-files=normal
+git -C '<path>' log --oneline HEAD --not --branches --tags --remotes
+```
+
+- **Lines that start with `!!`** are ignored files. What an install, a build, or a test run creates again does not count: `node_modules/`, `.venv/`, `dist/`, `target/`, caches, coverage, logs. An environment file, a database, a key, notes, or anything you cannot place does count, unless `cmp '<path>/<file>' '<root>/<file>'` shows that the main checkout has the same file. For a folder you do not recognize, look at what it holds.
+- **Any other line** of `status` is uncommitted work.
+- **Any line of `log`** is a commit that only this worktree has. For a PR review worktree, which is always detached, use the check in [Review Worktree](review-pr.md#review-worktree) instead of this command.
+
+When something counts, leave the worktree in place, and name it in your answer together with what it holds. Otherwise remove it:
+
+```bash
+git -C '<root>' worktree remove '<path>'
 git -C '<root>' worktree prune
 ```
 
-`git worktree remove` refuses when the worktree has uncommitted or untracked changes. Do not override that on your own: show the user what would be lost (`git -C '<path>' status --short`) and run `git worktree remove --force '<path>'` only when they explicitly ask for it. Run `git worktree prune` when git reports a worktree directory that no longer exists.
+When git refuses, do not override that on your own: show the user what would be lost and run `git worktree remove --force '<path>'` only when they explicitly ask for it, after seeing that list. Run `git worktree prune` when git reports a worktree directory that no longer exists.
