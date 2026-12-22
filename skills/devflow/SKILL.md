@@ -21,6 +21,7 @@ The reference files are the workflows; this list is only an index. Read the matc
 - **Feature planning**: read [references/feat.md](references/feat.md) when the user asks to create a feature spec, bug spec, or GitHub issue.
 - **Implementation**: read [references/dev.md](references/dev.md) when the user asks to implement a GitHub issue or open a development branch for one, or to open a PR for work already committed on the current branch, which needs no issue.
 - **Validation**: read [references/check.md](references/check.md) when the user asks to run tests, lint, type checks, build checks, or quality gates.
+- **Validation with worktrees inside the checkout**: read [references/check-exclusions.md](references/check-exclusions.md) only when the validation or setup workflow sends you there.
 - **PR review**: read [references/review-pr.md](references/review-pr.md) when the user asks to review a pull request, validate a PR branch, or approve/request changes.
 - **Research**: read [references/research.md](references/research.md) when the user asks to investigate a technology, architecture, or requirement before planning.
 - **Epic planning**: read [references/epic.md](references/epic.md) when the user asks to plan a large initiative or split work into phases/issues.

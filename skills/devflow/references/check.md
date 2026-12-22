@@ -45,26 +45,7 @@ DevFlow keeps worktrees, a PR's review worktree among them, inside the main chec
 find .devflow/worktrees .claude/worktrees -mindepth 1 -maxdepth 1 -type d 2>/dev/null
 ```
 
-When it prints nothing, there is nothing to exclude. Otherwise keep every check, configured or inferred, out of the folders it names. For `.claude/worktrees`, repeat the option with that path; for Bandit, flake8, and Pylint (`.claude`), add it to the same option after a comma:
-
-| Tool | Add to the command | Permanent setting |
-|---|---|---|
-| Vitest | `--exclude '.devflow/worktrees/**'` | `test.exclude`, after `...configDefaults.exclude` |
-| Jest | `--modulePathIgnorePatterns '<rootDir>/.devflow/worktrees/'`, last | `modulePathIgnorePatterns`, same value |
-| Mocha, when it searches from the root | `--ignore '.devflow/worktrees/**'` | `ignore` |
-| `deno test` | `--ignore=.devflow/worktrees` | `exclude` in `deno.json` |
-| ESLint | `--ignore-pattern '.devflow/worktrees/**'` | `globalIgnores(['.devflow/worktrees/'])` |
-| Biome | no option: name the source folders instead of `.` | `!.devflow/worktrees` in `files.includes`, after `**` |
-| Bandit | `./.devflow/worktrees` in the `-x` list | `exclude_dirs`, read only with `-c` |
-| flake8, isort | `--extend-exclude .devflow/worktrees`, `--extend-skip .devflow/worktrees` | `extend-exclude`, `extend_skip` |
-| Pylint | `--ignore=.devflow` | `ignore` |
-
-- On the command line, Jest's option replaces the list in the project's configuration, so repeat those values.
-- Keep each path relative to the project's root, as above. A pattern that matches `.devflow/worktrees/` anywhere in a path can also exclude everything when the checks run inside a worktree.
-- For a package script, pass the option through: `npm run test -- <option>`, or `<pm> run test <option>` with pnpm, Yarn, or Bun, where an extra `--` can disable it. It reaches only the last command of the script, so when the tool is not that one, run the tool directly.
-- By default, pytest, mypy, Ruff, Black, Prettier, `tsc`, `node --test`, RuboCop, and the Go and Cargo commands stay out of these folders. A project setting can change that, such as a custom `norecursedirs` or `respect-gitignore = false`.
-- For any other tool that searches for files, find its own option, or give it the project's source folders. Listing first shows what it would run: `vitest list --filesOnly`, `jest --listTests`.
-- When a tool cannot be kept out, do not run it: report the check as `skipped`, name the worktrees, and say that a permanent setting or removing them solves it. Do not remove them yourself for this.
+When it prints nothing, there is nothing to exclude. Otherwise read [check-exclusions.md](check-exclusions.md) before the first check, and keep every check, configured or inferred, out of the folders it names. When a tool cannot be kept out, do not run it: report the check as `skipped`, name the worktrees, and say that a permanent setting or removing them solves it. Do not remove them yourself for this.
 
 ## Inferred Checks
 
