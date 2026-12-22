@@ -100,7 +100,7 @@ All of them must pass. The Codex validator rejects frontmatter keys outside `nam
 ```bash
 npx skills add . --skill devflow
 
-/plugin marketplace add .                  # Add local marketplace
+/plugin marketplace add ./                 # Add local marketplace
 /plugin install devflow@docutray-skills    # Install for testing
 
 # After changes, uninstall and reinstall to refresh
