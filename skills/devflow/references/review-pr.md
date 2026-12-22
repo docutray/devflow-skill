@@ -76,7 +76,7 @@ For a team PR, or for any other PR after the user's agreement:
 | To | Run |
 |---|---|
 | Create it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<root>' worktree add --detach '<worktree>' <commit>` |
-| See changes in it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' status --short --ignored --untracked-files=normal` |
+| See changes in it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' status --porcelain --ignored --untracked-files=normal` |
 | See whether anyone committed in it | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' reflog --format='%h %gs'` |
 | Remove it, after the check below | `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<root>' worktree remove '<worktree>'` |
 
@@ -86,14 +86,14 @@ Every git command that creates, removes, or runs inside this worktree carries bo
 
 Before every removal, run the two commands that look into it, because git deletes ignored files and new commits without a word:
 
-- `status` must print nothing, or only ignored files (`!!`) that an install, a build, or a test run creates again. [Before Every Removal](worktrees.md#before-every-removal) says which files count.
+- `status` must print nothing, or only ignored files (`!!`) that an install, a build, or a test run creates again. [Before Every Removal](worktrees.md#before-every-removal) says which files count, and what `status` does not show.
 - `reflog` must print one line, with an id and nothing after it: the worktree is still at the commit it was created at. That commit is the PR's and is in no local branch, which is normal. More lines, or none, mean that someone may have committed there.
 
 When either shows something to lose, or git refuses, leave the worktree and name it in the report with what it holds.
 
 If the worktree is left from an earlier review, remove it first, after that check. When it has to stay, use `review-pr-<number>-<short commit>` instead.
 
-With `fix-issues` intent, make focused fixes in the worktree, re-run the relevant checks, and document what changed. Leave the fixes uncommitted, and never commit or push from this worktree, which is detached. When the user wants them on the PR, give them the path and `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' add -N <new files> && git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' diff --binary`, which includes new files and commits nothing, to apply on the PR's branch; a fork PR's fixes are the contributor's to apply.
+With `fix-issues` intent, make focused fixes in the worktree, re-run the relevant checks, and document what changed. Leave the fixes uncommitted, and never commit or push from this worktree, which is detached. When the user wants them on the PR, give them the path and `git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' add -N -- '<new file>' && git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit -C '<worktree>' diff --binary`, which includes new files and commits nothing, to apply on the PR's branch; a fork PR's fixes are the contributor's to apply.
 
 ## Consent
 

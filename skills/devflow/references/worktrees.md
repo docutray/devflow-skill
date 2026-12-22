@@ -83,19 +83,22 @@ After the PR is merged or the work is abandoned, find the worktree with `git -C 
 `git worktree remove` deletes ignored files, and commits that are on no branch, without a word. Look first:
 
 ```bash
-git -C '<path>' status --short --ignored --untracked-files=normal
+git -C '<path>' status --porcelain --ignored --untracked-files=normal
 git -C '<path>' log --oneline HEAD --not --branches --tags --remotes
+git -C '<path>' reflog --format=%H | git -C '<path>' log --oneline --stdin --not --branches --tags --remotes
 ```
 
 - **Lines that start with `!!`** are ignored files. What an install, a build, or a test run creates again does not count: `node_modules/`, `.venv/`, `dist/`, `target/`, caches, coverage, logs. An environment file, a database, a key, notes, or anything you cannot place does count, unless `cmp '<path>/<file>' '<root>/<file>'` shows that the main checkout has the same file. For a folder you do not recognize, look at what it holds.
 - **Any other line** of `status` is uncommitted work.
-- **Any line of `log`** is a commit that only this worktree has. For a PR review worktree, which is always detached, use the check in [Review Worktree](review-pr.md#review-worktree) instead of this command.
+- **Any line of the first `log`** is a commit that only this worktree has.
+- **A line that only the second `log` prints** is a commit that was here before. Usually an amend or a rebase replaced it, so it does not keep the worktree. The removal still loses the way to find it: name these ids in your answer, and that `git branch '<name>' <id>` brings one back until git cleans it up.
+
+For a PR review worktree, which is always detached, use the check in [Review Worktree](review-pr.md#review-worktree) instead of the two `log` commands. Edits to files marked `skip-worktree` or `assume-unchanged` do not show in `status`.
 
 When something counts, leave the worktree in place, and name it in your answer together with what it holds. Otherwise remove it:
 
 ```bash
 git -C '<root>' worktree remove '<path>'
-git -C '<root>' worktree prune
 ```
 
-When git refuses, do not override that on your own: show the user what would be lost and run `git worktree remove --force '<path>'` only when they explicitly ask for it, after seeing that list. Run `git worktree prune` when git reports a worktree directory that no longer exists.
+When git refuses, do not override that on your own: show the user what would be lost and run `git worktree remove --force '<path>'` only when they explicitly ask for it, after seeing that list. When git lists a worktree whose folder does not exist, ask the user, because the folder may have been moved: with `git -C '<root>' worktree repair '<new path>'` git finds it again. Run `git -C '<root>' worktree prune` only when the user confirms that every missing folder was deleted. It drops the record of all of them, and with it the commits that only they have.

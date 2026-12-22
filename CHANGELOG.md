@@ -27,7 +27,10 @@ This project follows Semantic Versioning.
   exactly as written.
 - Before removing a worktree, DevFlow looks for ignored files, such as an edited `.env`, and for commits
   that are on no branch, both of which git deletes without a warning. When it finds any, it leaves the
-  worktree and names it. Dependencies and build output do not count.
+  worktree and names it. Dependencies and build output do not count. Commits that are only in the
+  worktree's history, such as those an amend replaced, do not keep it, but DevFlow names them, so that you
+  can restore one. It no longer drops the record of worktrees whose folder is missing unless you confirm
+  that the folder was deleted, because it may have been moved.
 - PR review approves only the commit it reviewed. When the pull request changed in the meantime, it says so
   and does not approve.
 
