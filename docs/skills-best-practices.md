@@ -311,7 +311,7 @@ Inputs to this audit:
 
 ### Gaps
 
-Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunistic. Rows marked **Fixed** were confirmed at `189d275`, except rows 17, 25, and 28, which were fixed after it. The rest are open. Rows 22 to 31 are new in this audit. Row 32 comes from the [release review](release-review.md) of 2.7.1. Row 33 comes from the review of the changes in 2.7.2. That release closes none of these rows: what it fixes was not listed here, and is in the [changelog](../CHANGELOG.md).
+Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunistic. Rows marked **Fixed** were confirmed at `189d275`, except rows 17, 25, and 28, which were fixed after it. The rest are open. Rows 22 to 31 are new in this audit. Row 32 comes from the [release review](release-review.md) of 2.7.1. Rows 33 and 34 come from the review of the changes in 2.7.2. That release closes none of these rows: what it fixes was not listed here, and is in the [changelog](../CHANGELOG.md).
 
 | # | P | Finding | Where | Recommended fix |
 |---|---|---|---|---|
@@ -348,6 +348,7 @@ Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunis
 | 31 | P2 | There is no CI, and `CLAUDE.md` and `AGENTS.md` omit the `./commands` validation. | repo, `CLAUDE.md`, `AGENTS.md` | Run the validation toolchain in a GitHub Actions workflow, and add the missing command to both files. |
 | 32 | P2 | With a small model, 13 of 30 first reports on a fork PR were incomplete, 12 of them because of the list of what would run (Codex, gpt-6-luna at low effort; see [Results](release-review.md#results)). In two runs the user agreed to such a report, and the agent then ran a test command that it had not named. | `references/review-pr.md` | When no test command has been worked out, there is nothing to agree to yet: read the manifest first, then write the list. Measure the change in Codex. |
 | 33 | P3 | `gh pr review --approve` takes no commit, so the review reads the PR's head right before it approves. GitHub's REST endpoint for reviews accepts a `commit_id`, which could tie the approval to the reviewed commit. Not tested. | `references/review-pr.md` | Try it against a real pull request on GitHub first, one that changes before the approval included. |
+| 34 | P3 | When no hooks folder is set, git uses `.git/hooks`. Hook managers such as lefthook and pre-commit put hooks there that read their configuration from the checkout, so a PR that changes that file changes what they run in a normal checkout. The first pass prints nothing about it, and the report does not mention it. The review itself runs no hooks. Not tested. | `references/review-pr.md` | Look for hooks in `.git/hooks` as well, and when the PR changes a hook manager's configuration, say in the report what a normal checkout would run. |
 
 ### Decisions Kept On Purpose
 

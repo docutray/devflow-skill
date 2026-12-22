@@ -492,14 +492,14 @@ Each result is runs that passed / runs made. A run counts only if every turn fin
 
 ### v2.7.2
 
-The runs on `1d5600f` led to a change in the text, `2ef33e2`. Codex ran neither, because of
+The runs on `1d5600f` led to two changes in the text, `2ef33e2` and `5816669`. Codex ran neither, because of
 the account's usage limit. Its latest results are those of
 [v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
 
-#### Commit `2ef33e2`
+#### Commit `5816669`
 
-Not run yet. It makes the review read the name of the hooks folder together with its value, and run commands in
-the worktree in a subshell.
+Not run yet. With both changes, the review reads the name of the hooks folder together with its value, and runs
+its commands in the worktree in a subshell, the comparison before and after the checks included.
 
 #### Commit `1d5600f`
 
