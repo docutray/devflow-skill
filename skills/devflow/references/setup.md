@@ -4,7 +4,7 @@ Use this when configuring DevFlow for a repository, creating project-local workf
 
 ## Inputs
 
-- Optional framework hint: TypeScript/Node.js, Python, Go, Ruby, Java, Rust, or another stack.
+- Optional framework hint: TypeScript/Node.js, Python, Go, Ruby, Java, Rust, .NET, PHP, or another stack.
 - Optional force/update intent for replacing existing DevFlow configuration.
 - Optional project-specific preferences for tests, linting, type checking, build, CI, or worktree usage.
 
@@ -58,6 +58,8 @@ For `dev.md`, include:
 - Development server command when relevant.
 - Focused test command.
 - Branch naming convention.
+- Base branch, when it is not the repository default.
+- Commit message convention.
 - PR expectations.
 - Project-specific gotchas.
 

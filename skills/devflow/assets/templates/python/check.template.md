@@ -1,6 +1,6 @@
 # DevFlow Validation Configuration - Python
 
-This file configures the DevFlow validation workflow for Python projects. It applies in any client, whether DevFlow is invoked in natural language or through the optional `/devflow:check` command.
+Example `.devflow/check.md` for a uv project that uses ruff and mypy. Replace each command with the project's own task or CI command, and keep flake8, black, or isort when those are what it configures.
 
 ## Validation Configuration
 
@@ -8,17 +8,22 @@ This file configures the DevFlow validation workflow for Python projects. It app
 {
   "validations": {
     "tests": {
-      "command": "pytest -v",
+      "command": "uv run --no-sync pytest",
       "description": "Pytest test suite",
       "enabled": true
     },
     "lint": {
-      "command": "flake8 . && black --check . && isort --check .",
-      "description": "Code quality (flake8, black, isort)",
+      "command": "uv run --no-sync ruff check .",
+      "description": "Ruff lint",
+      "enabled": true
+    },
+    "format": {
+      "command": "uv run --no-sync ruff format --check .",
+      "description": "Ruff format check",
       "enabled": true
     },
     "typecheck": {
-      "command": "mypy .",
+      "command": "uv run --no-sync mypy .",
       "description": "Type checking with mypy",
       "enabled": true
     }
@@ -26,58 +31,19 @@ This file configures the DevFlow validation workflow for Python projects. It app
 }
 ```
 
-## Customization Guide
+## Virtual Environment
 
-### Test Command
-- Default: `pytest -v`
-- With coverage: `pytest --cov=. --cov-report=html`
-- Specific module: `pytest tests/test_module.py`
-- Parallel execution: `pytest -n auto` (requires pytest-xdist)
-- With markers: `pytest -m "not slow"`
+`uv run --no-sync` neither installs packages nor touches `uv.lock`, so create the environment first with the install command in `dev.md`. With another tool, replace the `uv run --no-sync` prefix:
 
-### Lint Command
-Multiple tools for comprehensive code quality:
+- Poetry: `poetry run pytest`
+- PDM: `pdm run pytest`
+- venv and pip: `.venv/bin/python -m pytest`
 
-**flake8** (PEP 8 compliance):
-```bash
-flake8 .
-# or with config:
-flake8 --config=.flake8 .
-```
-
-**black** (code formatting):
-```bash
-black --check .
-# or to fix:
-black .
-```
-
-**isort** (import sorting):
-```bash
-isort --check .
-# or to fix:
-isort .
-```
-
-**Combined**:
-```bash
-flake8 . && black --check . && isort --check .
-```
-
-**Alternative with ruff** (faster all-in-one):
-```bash
-ruff check .
-```
-
-### Type Check Command
-- Default: `mypy .`
-- Specific package: `mypy src/`
-- Strict mode: `mypy --strict .`
-- With config: `mypy --config-file=mypy.ini .`
+Do not activate the environment with `source`: check commands may run under a POSIX `sh` such as dash, which has no `source`.
 
 ## Additional Validations
 
-You can add custom validations:
+Merge the entries the project needs into the block above:
 
 ```json
 {
@@ -93,113 +59,36 @@ You can add custom validations:
       "description": "OPSX: validate the branch's change, only the main specs once it is archived, or the main specs and every active change when the branch names none; exits 2 on broken configuration (pre-PR gate; runs the script setup copies into .devflow/scripts/)",
       "enabled": false
     },
-    "security": {
-      "command": "bandit -r . -ll",
-      "description": "Security vulnerability scan",
+    "migrations": {
+      "command": "uv run --no-sync python manage.py makemigrations --check --dry-run",
+      "description": "Django: check for missing migrations",
       "enabled": false
     },
+    "coverage": {
+      "command": "uv run --no-sync pytest --cov",
+      "description": "Tests with coverage report (requires pytest-cov)",
+      "enabled": false,
+      "skip_on_fast": true
+    },
+    "security": {
+      "command": "uv run --no-sync bandit -r . -ll -x ./.venv",
+      "description": "Security vulnerability scan",
+      "enabled": false,
+      "skip_on_fast": true
+    },
     "complexity": {
-      "command": "radon cc . -a",
+      "command": "uv run --no-sync radon cc . -a -e '.venv/*'",
       "description": "Code complexity analysis",
       "enabled": false
     },
     "dependencies": {
-      "command": "safety check",
-      "description": "Dependency security check",
-      "enabled": false
+      "command": "uv run --no-sync pip-audit",
+      "description": "Dependency vulnerability audit",
+      "enabled": false,
+      "skip_on_fast": true
     }
   }
 }
 ```
 
-## Virtual Environment
-
-Ensure commands run in virtual environment:
-
-```json
-{
-  "validations": {
-    "tests": {
-      "command": "source venv/bin/activate && pytest -v",
-      "description": "Pytest test suite",
-      "enabled": true
-    }
-  }
-}
-```
-
-Or use poetry:
-
-```json
-{
-  "validations": {
-    "tests": {
-      "command": "poetry run pytest -v",
-      "description": "Pytest test suite",
-      "enabled": true
-    },
-    "lint": {
-      "command": "poetry run flake8 . && poetry run black --check . && poetry run isort --check .",
-      "description": "Code quality validation",
-      "enabled": true
-    }
-  }
-}
-```
-
-## Django Projects
-
-For Django projects:
-
-```json
-{
-  "validations": {
-    "tests": {
-      "command": "python manage.py test",
-      "description": "Django test suite",
-      "enabled": true
-    },
-    "lint": {
-      "command": "flake8 . && black --check . && isort --check .",
-      "description": "Code quality",
-      "enabled": true
-    },
-    "typecheck": {
-      "command": "mypy .",
-      "description": "Type checking",
-      "enabled": true
-    },
-    "migrations": {
-      "command": "python manage.py makemigrations --check --dry-run",
-      "description": "Check for missing migrations",
-      "enabled": true
-    }
-  }
-}
-```
-
-## FastAPI Projects
-
-For FastAPI projects:
-
-```json
-{
-  "validations": {
-    "tests": {
-      "command": "pytest -v --cov=app",
-      "description": "API test suite with coverage",
-      "enabled": true
-    },
-    "lint": {
-      "command": "ruff check . && black --check .",
-      "description": "Code quality",
-      "enabled": true
-    },
-    "typecheck": {
-      "command": "mypy app/",
-      "description": "Type checking",
-      "enabled": true
-    }
-  }
-}
-```
+A Django project that does not use pytest runs its tests with `uv run --no-sync python manage.py test`.

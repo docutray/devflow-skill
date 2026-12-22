@@ -1,6 +1,6 @@
 # DevFlow Validation Configuration - TypeScript/Node.js
 
-This file configures the DevFlow validation workflow for TypeScript/Node.js projects. It applies in any client, whether DevFlow is invoked in natural language or through the optional `/devflow:check` command.
+Example `.devflow/check.md` for an npm project. Replace each command with the project's own script or CI command, translated to its package manager. No command here installs anything: `npm exec --no --` runs only what the project already has.
 
 ## Validation Configuration
 
@@ -9,7 +9,7 @@ This file configures the DevFlow validation workflow for TypeScript/Node.js proj
   "validations": {
     "tests": {
       "command": "npm run test",
-      "description": "Jest/Vitest test suite",
+      "description": "Test suite",
       "enabled": true
     },
     "lint": {
@@ -18,13 +18,13 @@ This file configures the DevFlow validation workflow for TypeScript/Node.js proj
       "enabled": true
     },
     "typecheck": {
-      "command": "npx tsc --noEmit",
-      "description": "TypeScript validation; adapt to the project's configured typecheck script",
+      "command": "npm exec --no -- tsc --noEmit",
+      "description": "TypeScript validation; prefer the project's typecheck script when it has one",
       "enabled": true
     },
     "build": {
       "command": "npm run build",
-      "description": "Project build compilation",
+      "description": "Production build",
       "enabled": true,
       "skip_on_fast": true
     }
@@ -32,98 +32,15 @@ This file configures the DevFlow validation workflow for TypeScript/Node.js proj
 }
 ```
 
-## Customization Guide
+## Notes
 
-### Test Command
-- Default: `npm run test`
-- For specific packages in monorepo: `npm run test --filter=<package>`
-- **For Vitest**: `npx vitest run`
-- **Vitest with coverage**: `npx vitest run --coverage`
-- **Vitest UI mode**: `npx vitest --ui` (interactive browser interface)
-- For specific test file: `npm run test -- <path>`
-- **Coverage threshold validation**: If the project enforces coverage thresholds, document them in vitest.config.ts and use the repository's existing targets. Example:
-  ```typescript
-  test: {
-    coverage: {
-      thresholds: {
-        statements: 80,
-        branches: 75,
-        functions: 80,
-        lines: 80,
-      },
-    },
-  }
-  ```
-
-### Lint Command
-- Default: `npm run lint`
-- For fix mode: `npm run lint -- --fix`
-- For specific paths: `npm run lint -- src/`
-
-### Type Check Command
-- Prefer the project's configured typecheck script when available.
-- Default example: `npx tsc --noEmit`
-- For monorepo: `npx turbo run type-check` or `npx tsc --build`
-- Avoid adding stricter flags than the project already uses unless the team wants stricter validation.
-
-### Build Command
-- Default: `npm run build`
-- For Next.js: `npm run build` (includes type checking)
-- For monorepo: `npx turbo run build`
-- For specific package: `npm run build --filter=<package>`
-
-## Vitest-Specific Configuration
-
-### Coverage Providers
-
-Vitest supports two coverage providers:
-
-**@vitest/coverage-v8** (Recommended - faster):
-```bash
-npm install -D @vitest/coverage-v8
-```
-
-**@vitest/coverage-istanbul** (More accurate):
-```bash
-npm install -D @vitest/coverage-istanbul
-```
-
-Configure in vitest.config.ts:
-```typescript
-export default {
-  test: {
-    coverage: {
-      provider: 'v8', // or 'istanbul'
-      reporter: ['text', 'json', 'html', 'lcov'],
-      exclude: [
-        'node_modules/',
-        'test/',
-        '**/*.spec.ts',
-        '**/*.test.ts',
-      ],
-    },
-  },
-};
-```
-
-### Test Command with Coverage in CI
-
-For CI/CD pipelines:
-```json
-{
-  "validations": {
-    "tests": {
-      "command": "npx vitest run --coverage --reporter=verbose",
-      "description": "Vitest with coverage and verbose output",
-      "enabled": true
-    }
-  }
-}
-```
+- **One-shot tests**: the test command must exit. When the `test` script is a bare `vitest`, which watches on a TTY, use `npm exec --no -- vitest run`.
+- **Project references**: when `tsconfig.json` has `references`, use `npm exec --no -- tsc -b --noEmit` (TypeScript 5.6 or later). Plain `tsc --noEmit` can pass there without checking the referenced projects.
+- **ESLint and TypeScript versions**: typescript-eslint 8.77 requires TypeScript below 6.1.0, so it does not install beside TypeScript 7. ESLint 10 dropped `.eslintrc` files.
 
 ## Additional Validations
 
-You can add custom validations:
+Merge the entries the project needs into the block above:
 
 ```json
 {
@@ -140,9 +57,10 @@ You can add custom validations:
       "enabled": false
     },
     "coverage": {
-      "command": "npx vitest run --coverage",
+      "command": "npm exec --no -- vitest run --coverage",
       "description": "Tests with coverage report",
-      "enabled": false
+      "enabled": false,
+      "skip_on_fast": true
     },
     "format": {
       "command": "npm run format:check",
@@ -152,40 +70,15 @@ You can add custom validations:
     "audit": {
       "command": "npm audit --audit-level=high",
       "description": "Security audit",
-      "enabled": false
-    }
-  }
-}
-```
-
-## Monorepo Configuration
-
-For Turborepo/pnpm workspaces:
-
-```json
-{
-  "validations": {
-    "tests": {
-      "command": "npx turbo run test",
-      "description": "All workspace tests",
-      "enabled": true
-    },
-    "lint": {
-      "command": "npx turbo run lint",
-      "description": "All workspace linting",
-      "enabled": true
-    },
-    "typecheck": {
-      "command": "npx turbo run type-check",
-      "description": "All workspace type checking",
-      "enabled": true
-    },
-    "build": {
-      "command": "npx turbo run build",
-      "description": "All workspace builds",
-      "enabled": true,
+      "enabled": false,
       "skip_on_fast": true
     }
   }
 }
 ```
+
+## Monorepos
+
+- npm workspaces: `npm run test --workspaces --if-present` runs every package, and `npm run test --workspace=<name>` runs one. npm has no `--filter`.
+- pnpm: `pnpm --config.verify-deps-before-run=error -r run test` runs every package, and `--filter <name>` instead of `-r` runs one. Without that setting, pnpm may install when `node_modules` is stale.
+- Turborepo or Nx: prefer the root scripts that call them. Otherwise use `npm exec --no -- turbo run test` or `npm exec --no -- nx run-many -t test`.
