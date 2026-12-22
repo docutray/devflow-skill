@@ -6,6 +6,8 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-22
+
 ### Changed
 - Validation never installs project dependencies, tools, or toolchains, and never uses a fixing
   flag; a script that does either itself, such as `lint` with `--fix`, is replaced by its underlying
@@ -50,11 +52,11 @@ This project follows Semantic Versioning.
 - Python template: commands no longer use `source`, which fails under shells such as dash.
 - PR review passes `-c core.hooksPath=/dev/null -c safe.bareRepository=explicit` to every git command
   that creates, removes, or runs inside its worktree, so git there runs no hook script committed in
-  the PR and does not treat a folder in it as a repository of its own. When the clone's git
-  configuration runs other commands, such as a filter or a diff driver, a fork PR's worktree is
-  created only after the user agrees, except for programs known not to load code from the PR, such
-  as `git-lfs`. The Claude Code command no longer pre-approves `git status`, which could run there
-  without those options.
+  the PR and, with git 2.38 or later, does not treat a folder in it as a repository of its own. When
+  the clone's git configuration runs other commands, such as a filter or a diff driver, a fork PR's
+  worktree is created only after the user agrees, except for programs known not to load code from the
+  PR, such as `git-lfs`. The Claude Code command no longer pre-approves `git status`, which could run
+  there without those options.
 - The supported OpenSpec range is `>=1.14.0 <2.0.0`, and the documented install command uses `@1`
   instead of `@latest`, which installs the unsupported 2.x. OpenSpec 1.16.0 and later need Node
   >= 22.12.0; on Node from 20.19 to below 22.12, install `@1.15.0`. Below 1.14.0 the validation gate
