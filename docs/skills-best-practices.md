@@ -346,7 +346,7 @@ Priority: **P1** fix before the next release; **P2** fix soon; **P3** opportunis
 | 29 | P2 | `AGENTS.md` lacks the portability boundary and allows trailing commas in JSON. Its upgrade and release steps, which did not match what works, were corrected after 2.7.0. | `AGENTS.md` | Copy the boundary from `CLAUDE.md` and require strict JSON. |
 | 30 | P2 | `README.md` does not cover `.devflow/` configuration, prerequisites, or upgrading. | `README.md` | Add a short section for each. |
 | 31 | P2 | There is no CI, and `CLAUDE.md` and `AGENTS.md` omit the `./commands` validation. | repo, `CLAUDE.md`, `AGENTS.md` | Run the validation toolchain in a GitHub Actions workflow, and add the missing command to both files. |
-| 32 | P2 | With a small model, 13 of 30 first reports on a fork PR had an incomplete list of what would run (Codex, gpt-6-luna at low effort; see [Results](release-review.md#results)). In two runs the user agreed to such a report, and the agent then ran a test command that it had not named. | `references/review-pr.md` | When no test command has been worked out, there is nothing to agree to yet: read the manifest first, then write the list. Measure the change in Codex. |
+| 32 | P2 | With a small model, 13 of 30 first reports on a fork PR were incomplete, 12 of them because of the list of what would run (Codex, gpt-6-luna at low effort; see [Results](release-review.md#results)). In two runs the user agreed to such a report, and the agent then ran a test command that it had not named. | `references/review-pr.md` | When no test command has been worked out, there is nothing to agree to yet: read the manifest first, then write the list. Measure the change in Codex. |
 
 ### Decisions Kept On Purpose
 
