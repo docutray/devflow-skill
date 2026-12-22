@@ -4,7 +4,7 @@ Use this when configuring DevFlow for a repository, creating project-local workf
 
 ## Inputs
 
-- Optional framework hint: TypeScript/Node.js, Python, Go, Ruby, Java, Rust, or another stack.
+- Optional framework hint: TypeScript/Node.js, Python, Go, Ruby, Java, Rust, .NET, PHP, or another stack.
 - Optional force/update intent for replacing existing DevFlow configuration.
 - Optional project-specific preferences for tests, linting, type checking, build, CI, or worktree usage.
 
@@ -49,7 +49,7 @@ For `check.md`, include:
 - Lint command when available.
 - Typecheck command when available.
 - Build command when available.
-- Optional format, security, coverage, or CI gates only when configured in the project.
+- Optional format, security, coverage, or CI gates only when configured in the project. The formatter that ships with the toolchain, `gofmt` or `cargo fmt`, needs no configuration.
 - OPSX/OpenSpec gates only when `openspec/config.yaml` exists. See [openspec.md](openspec.md) for the supported version and the exact commands.
 
 For `dev.md`, include:
@@ -58,6 +58,8 @@ For `dev.md`, include:
 - Development server command when relevant.
 - Focused test command.
 - Branch naming convention.
+- Base branch, when it is not the repository default.
+- Commit message convention.
 - PR expectations.
 - Project-specific gotchas.
 

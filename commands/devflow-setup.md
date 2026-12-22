@@ -10,7 +10,7 @@ allowed-tools:
   - Bash(ls:*)
   - Bash(openspec --version)
   - AskUserQuestion
-argument-hint: "[--framework=typescript|python|go|ruby|java|rust] [--force]"
+argument-hint: "[--framework=typescript|python|go|ruby|java|rust|dotnet|php] [--force]"
 ---
 
 # DevFlow Setup Wrapper
