@@ -48,6 +48,8 @@ This project follows Semantic Versioning.
 - TypeScript template: npm workspaces use `--workspace=<name>`, since npm has no `--filter`, and
   each package manager gets its own install command, with `--immutable` only for Yarn 2 and later.
 - Python template: commands no longer use `source`, which fails under shells such as dash.
+- PR review passes `-c core.hooksPath=/dev/null` to every git command that creates, removes, or runs
+  inside its worktree, so a hook script committed in the PR no longer runs there.
 
 ## [2.6.0] - 2026-11-28
 
