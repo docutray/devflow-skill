@@ -12,8 +12,9 @@ This project follows Semantic Versioning.
   DevFlow runs it only after the user agrees to that list in a later message; asking for the full
   suite in the original request no longer counts as agreement. A pull request whose origin cannot be
   read, for example because `gh` is not available, counts as one from a fork.
-- PR review checks that the commit it fetched is the one GitHub reports for the pull request. When it is
-  not, for example because `origin` is the user's fork, it reads the diff through `gh` and runs nothing.
+- PR review reads and validates exactly the commit GitHub reports for the pull request, fetched from the
+  base repository's remote, which in a fork clone is usually `upstream`. When that remote does not have
+  the commit, the review reads the diff through `gh` and runs nothing.
 - PR review runs every install and check in the review worktree. A result from another checkout no
   longer counts as validating the pull request.
 
