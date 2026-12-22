@@ -15,10 +15,16 @@ Use this when reviewing a pull request for technical quality, test coverage, imp
 4. Validate in a detached worktree at the exact commit under review, never in a checkout the user works in, following [worktrees.md](worktrees.md) for `<root>` and the ignore rule. First list the commands that the clone's git configuration makes git run. No output, with exit code `1`, is the normal case and means there are none:
 
    ```bash
-   git -C "<root>" config --get-regexp '^(core\.fsmonitor|(hook|filter|diff)\.(.*\.)?(command|clean|smudge|process|textconv|external))$'
+   git -C "<root>" config --get-regexp '^(core\.(fsmonitor|pager)|pager\..+|(hook|filter|diff)\.(.*\.)?(command|clean|smudge|process|textconv|external))$'
    ```
 
-   A value that runs a file by a path relative to the repository, such as `.githooks/x`, `sh scripts/x`, or `node_modules/.bin/x`, makes git run the PR's copy of that file in the review worktree. For a fork PR that is running the PR's code, so get the agreement step 8 describes before creating the worktree, or removing one left from an earlier review; without it, review statically and report validation as `skipped`. A same-repository PR proceeds as usual. Installed programs such as `git-lfs`, absolute paths outside the review worktree, paths under `.git/`, which a PR cannot contain, and `true` or `false` for `core.fsmonitor` need nothing.
+   For a fork PR, every listed value needs the agreement step 8 describes before you create the worktree, or remove one left from an earlier review; without it, review statically and report validation as `skipped`. Git runs these commands inside the review worktree, so a relative path, or an interpreter or runner given a module, script, or task name (`python -m`, `npm run`, `npx`, `uv run`, `make`), even one called by absolute path, can load the PR's code. Only these need no agreement:
+
+   - `true` or `false`;
+   - a path under `.git/`, which a PR cannot contain;
+   - a standalone program known not to load code from the current directory, such as `git-lfs`, `delta`, `difft`, or `less`, by name or by absolute path.
+
+   When unclear, ask. A same-repository PR proceeds as usual.
 
    Then create the worktree:
 

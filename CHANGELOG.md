@@ -50,13 +50,15 @@ This project follows Semantic Versioning.
 - Python template: commands no longer use `source`, which fails under shells such as dash.
 - PR review passes `-c core.hooksPath=/dev/null` to every git command that creates, removes, or runs
   inside its worktree, so a hook script committed in the PR no longer runs there. When the clone's
-  git configuration runs other files by a relative path, such as a filter or a diff driver, a fork
-  PR's worktree is created only after the user agrees. The Claude Code command no longer
-  pre-approves `git status`, which could run there without that flag.
+  git configuration runs other commands, such as a filter or a diff driver, a fork PR's worktree is
+  created only after the user agrees, except for programs known not to load code from the PR, such
+  as `git-lfs`. The Claude Code command no longer pre-approves `git status`, which could run there
+  without that flag.
 - The supported OpenSpec range is `>=1.14.0 <2.0.0`, and the documented install command uses `@1`
   instead of `@latest`, which installs the unsupported 2.x. OpenSpec 1.16.0 and later need Node
-  >= 22.12.0; on Node 20, install `@1.15.0`. Below 1.14.0 the validation gate cannot recognize an
-  archived change, so DevFlow recommends upgrading, and never installs or changes the CLI itself.
+  >= 22.12.0; on Node from 20.19 to below 22.12, install `@1.15.0`. Below 1.14.0 the validation gate
+  cannot recognize an archived change, so DevFlow recommends upgrading, and never installs or changes
+  the CLI itself.
 
 ## [2.6.0] - 2026-11-28
 

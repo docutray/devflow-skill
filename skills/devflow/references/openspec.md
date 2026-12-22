@@ -8,7 +8,7 @@ Use this when a repository has OpenSpec configured and a DevFlow workflow needs 
 |---|---|
 | npm package | `@fission-ai/openspec` |
 | Supported range | `>=1.14.0 <2.0.0` |
-| Verified against | `1.14.1` (published 2026-10-06); [the validation gate](#the-validation-gate) also on 1.14.0, 1.15.0, and 1.17.0 (published 2026-11-09) |
+| Verified against | `1.14.1` (published 2026-10-05); [the validation gate](#the-validation-gate) also on 1.14.0, 1.15.0, and 1.17.0 (published 2026-11-09) |
 | Node.js | `>=22.12.0` for 1.16.0 and later, which `@1` installs; `>=20.19.0` for 1.14.0 to 1.15.0 |
 | Repository marker | `openspec/config.yaml` |
 
@@ -16,7 +16,7 @@ The bare `openspec` name on npm is an unrelated abandoned package stuck at `0.0.
 
 ## Assumptions
 
-1. **The `openspec` CLI is installed globally** and available on `PATH`, via `npm install -g @fission-ai/openspec@1`, or `@1.15.0` on Node 20. Do not use `@latest`: it installs 2.x, which DevFlow does not support yet. Confirm with `openspec --version` (or `openspec version --json` for a parseable answer). DevFlow never installs or changes the CLI itself. When the version is outside the supported range, say so, recommend that install command, and let the user decide:
+1. **The `openspec` CLI is installed globally** and available on `PATH`, via `npm install -g @fission-ai/openspec@1`, or `@1.15.0` on Node from 20.19 to below 22.12. Do not use `@latest`: it installs 2.x, which DevFlow does not support yet. Confirm with `openspec --version` (or `openspec version --json` for a parseable answer). DevFlow never installs or changes the CLI itself. When the version is outside the supported range, say so, recommend that install command, and let the user decide:
    - **Below 1.14.0**, recommend upgrading: `openspec list --archived` does not exist there, so [the validation gate](#the-validation-gate) cannot tell that a change is archived.
    - **2.0.0 or later**, say that DevFlow has not been verified with it, and that the install command replaces the global CLI for the user's other projects too.
 
