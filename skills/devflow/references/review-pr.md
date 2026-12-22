@@ -99,7 +99,7 @@ With `fix-issues` intent, make focused fixes in the worktree, re-run the relevan
 
 Project configuration cannot relax these:
 
-- Approve on GitHub only when the user asked for approval, there are no blocking findings, and every validation that applies to this review, configured or inferred, ran and passed. A validation that was held back, declined, or denied blocks approval; report it instead. A check the project does not have, a disabled entry, one `fast` skips by design, or one the user explicitly asked to skip does not.
+- Approve on GitHub only when the user asked for approval, there are no blocking findings, and every validation that applies to this review, configured or inferred, ran and passed. A `warning` is not a pass, so it blocks approval too, except pytest's exit `5` in a project that has no tests. A validation that was held back, declined, or denied blocks approval; report it instead. A check the project does not have, a disabled entry, one `fast` skips by design, or one the user explicitly asked to skip does not.
 - Right before approving, even when the user asks for it in a later message, read the PR's head again with `gh pr view <number> --json headRefOid -q .headRefOid`: an approval goes to whatever commit the PR has at that moment. Approve only when it prints the reviewed commit. When it prints another one, or nothing, do not approve; say that the PR changed after the review, name both commits, and offer to review the new one.
 - Post a review or comment (`gh pr review`, `gh pr comment`) only when the user asked for it; a request for approval is a request to post that approval. Otherwise present the findings in your response.
 - Never merge. The review ends with a recommendation; merging is the user's decision.
