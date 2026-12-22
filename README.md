@@ -103,7 +103,7 @@ npx skills add . --skill devflow
 
 # Claude Code local marketplace test
 /plugin marketplace add .
-/plugin install devflow@local
+/plugin install devflow@docutray-skills
 ```
 
 Validate manifests:

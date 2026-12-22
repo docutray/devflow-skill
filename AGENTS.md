@@ -61,11 +61,11 @@ cd devflow-skill
 /plugin marketplace add .
 
 # Install plugin for testing
-/plugin install devflow@local
+/plugin install devflow@docutray-skills
 
 # Test changes (uninstall and reinstall to refresh)
 /plugin uninstall devflow
-/plugin install devflow@local
+/plugin install devflow@docutray-skills
 ```
 
 ```bash
@@ -200,7 +200,7 @@ The Codex skill-creator validator accepts only `name`, `description`, `license`,
 
 ### Integration Testing
 
-Test both clients. Codex is a first-class target, not an afterthought.
+Test both clients. Codex is a first-class target, not an afterthought. [docs/release-review.md](docs/release-review.md) has the full process for reviewing an update: isolated installs, behavior scenarios with fixtures, and how to count results. For a quick local check:
 
 ```bash
 npx skills add . --skill devflow
@@ -264,19 +264,21 @@ Never grant bare `Bash` or `Edit` to a workflow that may handle untrusted conten
 
 ## Release Process
 
-1. **Update version** in `skills/devflow/SKILL.md`
-2. **Update version** in root `marketplace.json`, `README.md`, and the plugin table above
-3. **Update CHANGELOG.md** with changes
-4. **Test locally** with `npx skills add . --skill devflow` and `/plugin marketplace add .`
-5. **Commit changes**: `git commit -am "Release devflow vX.Y.Z"`
-6. **Push to GitHub**: `git push origin main`
-7. **Tag release** (optional): `git tag vX.Y.Z && git push origin vX.Y.Z`
+Nothing is pushed directly to `main`; a release is its own pull request. [docs/release-review.md](docs/release-review.md) covers the review and the tests that come before it.
 
-Users update the plugin by reinstalling:
+1. **Create the branch** `release/vX.Y.Z` from the current `main`
+2. **Update version** in `skills/devflow/SKILL.md`, root `marketplace.json`, `README.md`, and the plugin table above
+3. **Update CHANGELOG.md**: add `## [X.Y.Z] - YYYY-MM-DD` above the unreleased entries and keep an empty `## [Unreleased]`
+4. **Commit** as `Release devflow vX.Y.Z`, then run the [validators](#validation) and the [upgrade check](docs/release-review.md#install-and-upgrade) on that commit
+5. **Open the pull request**: `git push -u origin release/vX.Y.Z`, then `gh pr create`
+6. **Tag the merge commit** once it is merged, with an annotated tag: `git fetch origin main`, `git tag -a vX.Y.Z -m "DevFlow vX.Y.Z" <merge-commit>`, `git push origin vX.Y.Z`
+7. **Publish the GitHub release** with upgrade notes: `gh release create vX.Y.Z --verify-tag --title "DevFlow vX.Y.Z" --notes-file <file>`
+
+Users update the skill by installing it again, and the Claude Code plugin through its marketplace, followed by a restart of Claude Code:
 ```bash
 npx skills add https://github.com/docutray/devflow-skill --skill devflow
-/plugin uninstall devflow
-/plugin install devflow@docutray-skills
+claude plugin marketplace update docutray-skills
+claude plugin update devflow@docutray-skills
 ```
 
 ## Common Development Tasks
