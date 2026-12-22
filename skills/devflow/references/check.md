@@ -9,27 +9,33 @@ Use this when running DevFlow quality checks: tests, linting, type checking, bui
 
 ## Process
 
+Two rules hold for every check, configured or inferred:
+
+- **Never install.** Validation does not install project dependencies, tools, or toolchains; the workflow that prepares the checkout does, as [worktrees.md](worktrees.md#work-inside) describes for a new worktree. A build tool fetching what the project already pins is fine: a committed Gradle or Maven wrapper, Cargo, Go modules, NuGet restore, or pnpm switching to its `packageManager` version.
+- **Never fix.** Validation does not rewrite source files, so it uses no flag such as `--fix`, `--write`, `-w`, or `-a`.
+
+When a configured command or project script does either itself, such as a `lint` script containing `--fix`, run the underlying tool without that step or flag instead, and mention it in the report.
+
 1. Resolve the `check` configuration as described in [Configuration](../SKILL.md#configuration). When it exists, run its enabled validations as described in [Configuration Format](#configuration-format).
 2. If no config exists, infer checks from the repository as described in [Inferred Checks](#inferred-checks).
 3. Run independent validations in parallel when the client supports parallel tool execution. Otherwise run them sequentially and preserve the same report format.
 4. Include the OpenSpec validation gate only when `openspec/config.yaml` is present, and skip it when its configured entry is disabled. It validates the branch's change, only the main specs once that change is archived, or the main specs and every active change when the branch names none, and exits `2` for broken configuration rather than `1`; [The Validation Gate](openspec.md#the-validation-gate) defines how it picks its target and how to report each exit code.
-5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
+5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. One exception, for every check except the OpenSpec gate: when the output shows that a project dependency or tool is not installed, report `skipped` with the install command, whatever the exit code. `126` and `127` then remain for a wrong command or a missing script. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
 6. If failures occur and the user requested implementation or autofix, fix only failures the current branch's changes caused, never another person's OpenSpec change or a spec the branch did not touch, and re-run the relevant checks. Stop after two fix attempts per check and report what still fails.
 
 ## Inferred Checks
 
 The project's own commands come first: package scripts, task files, Makefiles, CI workflows, and documentation. The ecosystem rules below are fallbacks for the checks those leave out.
 
-- **Never install.** Validation does not install project dependencies, tools, or toolchains, so leave out the install steps of a CI job; the workflow that prepares the checkout installs them, as [worktrees.md](worktrees.md) describes for a new worktree. When dependencies or a tool are missing, report the check as `skipped` with the command that installs them. A build tool fetching what the project already pins is fine: a committed Gradle or Maven wrapper, Cargo, Go modules, NuGet restore.
-- **Never fix.** Do not pass a flag that rewrites files, such as `--fix`, `--write`, `-w`, or `-a`.
-- **Optional tools only when configured.** Audits, race detection, and extra type checkers run only when the project already sets them up.
+When a rule needs an environment or tool that is missing, report the check as `skipped` with the command that installs it. Audits, race detection, and extra type checkers run only when the project already sets them up.
 
 ### Node and TypeScript
 
 - **Package manager**: the `packageManager` field in `package.json`, then `devEngines.packageManager`, then the lockfile: `pnpm-lock.yaml`, `yarn.lock` (Yarn 2+ when it contains `__metadata:`), `bun.lock` or `bun.lockb`, otherwise npm. Do not assume Corepack, which Node 25 and later do not bundle.
-- **Scripts**: run only those that exist, such as `<pm> run test`, `lint`, `typecheck` or `type-check`, and `build`. Use `bun run test`, since `bun test` is Bun's own runner and not the script. When the script is a bare `vitest`, which watches on a TTY, run `vitest run` through the exec form instead.
-- **Exec form**, for a tool the project has installed: `npm exec --no -- <tool>`, `pnpm exec <tool>`, `yarn run <tool>`, or `bunx --no-install <tool>`. Keep npm's `--`: without it npm consumes the tool's own flags. pnpm may install when `node_modules` is stale, so write `pnpm --config.verify-deps-before-run=error` before both `run` and `exec`.
+- **Scripts**: run only those that exist, such as `<pm> run test`, `lint`, `typecheck` or `type-check`, and `build`. Use `bun run test`, since `bun test` is Bun's own runner and not the script. When the script is a bare `vitest`, which watches on a TTY, run `vitest run` through the exec form instead. When a workspace root lacks a script that its packages define, run it across them: `pnpm -r run <script>`, or `npm run <script> --workspaces --if-present`.
+- **Exec form**, for a tool the project has installed: `npm exec --no -- <tool>`, `pnpm exec <tool>`, `yarn run <tool>`, or `bunx --no-install <tool>`. Keep npm's `--`: without it npm consumes the tool's own flags. pnpm may install when `node_modules` is stale, so write `pnpm --config.verify-deps-before-run=error` before `run`, `-r run`, and `exec`.
 - **Type check** without a script: only when `tsconfig.json` exists and TypeScript is installed in the project (`node_modules/.bin/tsc`, or `yarn bin tsc` under Plug'n'Play). Otherwise an unrelated npm package named `tsc` can run. Use `tsc --noEmit`, or `tsc -b --noEmit` when `tsconfig.json` has `references`, because the plain form can pass there without checking the referenced projects. The `-b` form needs TypeScript 5.6 or later (report `skipped` on older versions) and may write `.tsbuildinfo` files: keep them out of commits.
+- **TS6310** in the output of `tsc -b --noEmit`, in a configured check too, says nothing about the code: it appears whenever a project that has files of its own also has references, and it hides real type errors. Rely on the project's build script when that type-checks and runs here, otherwise report the type check as `skipped` with this reason.
 
 ### Python
 
@@ -38,26 +44,27 @@ The project's own commands come first: package scripts, task files, Makefiles, C
   - `poetry.lock` -> `poetry run <tool>` when `poetry env info --path` succeeds.
   - `pdm.lock` -> `pdm run <tool>` when `.venv` exists or `.pdm-python` names an existing interpreter. Do not probe with `pdm info`, which creates an environment.
   - `[tool.hatch.envs]` -> `<path>/bin/python -m <tool>`, where `<path>` is an existing directory printed by `hatch env find <env>`. `hatch run` creates the environment and installs changed dependencies.
-  - Otherwise -> `.venv/bin/python -m <tool>`.
+  - No lockfile or Hatch environment -> the first of these that has the tool: `.venv/bin/python -m <tool>`, `venv/bin/python -m <tool>`, or `<tool>` itself when it is on `PATH`, which covers an active conda or Pipenv environment and CI images.
 - **Tests**: `pytest`. Exit `5` means no tests were collected: report `warning`.
 - **Lint and format**: `ruff check .` and `ruff format --check .` when ruff is configured. Keep flake8, `black --check`, or `isort --check` when those are what the project configures. **Types**: the configured checker, such as `mypy`.
 
 ### Go
 
 - `go build ./...`, `go test ./...`, and `go vet ./...`. Keep vet as its own check: `go test` runs only a high-confidence subset of the vet checks. With a `go.work`, run them once in each listed module. `go build` writes an executable when it compiles a single main package: keep that file out of commits.
+- Set `GOTOOLCHAIN=local` for every go command, so a newer `go` line in `go.mod` cannot download a toolchain. When go then refuses to run, report `skipped` with the version it needs.
 - `gofmt -l` over the tracked `.go` files. It exits `0` either way, so any output is a failure.
 - `golangci-lint run` when a `.golangci.{yml,yaml,toml,json}` file exists and the binary is present. When the configuration and binary disagree on v1 or v2, report it. Never run `golangci-lint migrate`, which rewrites the configuration.
 
 ### Rust
 
-- `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, and `cargo build --workspace`. Without `--workspace`, a workspace with a root package checks only that package. Add `--locked` to test, clippy, and build when `Cargo.lock` is tracked.
+- `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check`, and `cargo build --workspace`. Without `--workspace`, a workspace with a root package checks only that package. When `Cargo.lock` is tracked, add `--locked` to every command except `cargo fmt`, nextest included.
 - Set `RUSTUP_AUTO_INSTALL=0` for every cargo command: with a `rust-toolchain.toml`, even a version query can install a toolchain. Run clippy only when `RUSTUP_AUTO_INSTALL=0 cargo clippy --version` succeeds.
-- When `.config/nextest.toml` exists and nextest is installed: `cargo nextest run --workspace` plus `cargo test --workspace --doc`, which nextest does not cover.
+- When `.config/nextest.toml` exists and nextest is installed: `cargo nextest run --workspace` instead of `cargo test`. Add `cargo test --workspace --doc`, which nextest does not cover, only when a member has a library target: it exits `101` otherwise.
 
 ### Ruby
 
 - Prefix every command with `bundle exec` when a `Gemfile` is present, so the gems in `Gemfile.lock` are the ones that run. Run `bundle check` first and report `skipped` when gems are missing, since `bundle exec` can install them when Bundler's `auto_install` is set.
-- Tests: `bundle exec rspec` when RSpec is configured, `bin/rails test` for a Rails app with `test/`, or `bundle exec rake test` for Rake-driven Minitest. Lint: `bundle exec standardrb` when `.standard.yml` exists, otherwise `bundle exec rubocop` or the configured linter.
+- Tests: `bundle exec rspec` when RSpec is configured, `bin/rails test` for a Rails app with `test/`, or `bundle exec rake test` for Rake-driven Minitest. Lint: `bundle exec standardrb` when `.standard.yml` exists, otherwise the configured linter, such as `bundle exec rubocop`, when one is set up.
 - No `Gemfile` -> invoke `rspec`, `rake`, or `ruby -Itest` directly.
 
 ### JVM

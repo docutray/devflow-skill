@@ -8,19 +8,25 @@ This project follows Semantic Versioning.
 
 ### Changed
 - Validation never installs project dependencies, tools, or toolchains, and never uses a fixing
-  flag. A check whose dependencies or tool are missing is reported as `skipped` with the install
-  command. The Ruby rule no longer runs `bundle install`, `uv run` uses `--no-sync`, npm tools run
+  flag; a script that does either itself, such as `lint` with `--fix`, is replaced by its underlying
+  tool. A check whose dependencies or tool are missing, configured or inferred, is `skipped` with the
+  install command, whatever its exit code; `126` and `127` still mean broken configuration for a
+  wrong command or a missing script. The Ruby rule no longer runs `bundle install`, `uv run` uses `--no-sync`, npm tools run
   through `npm exec --no --`, and pnpm fails instead of installing when `node_modules` is stale.
+- PR review installs the project's dependencies in its worktree before validating. For a fork PR
+  this still needs the user's agreement first.
 - `fast` now means the same for every ecosystem: the default test command plus the static checks
   that need no build step. It skips builds, race detection, integration suites, and audits. Before,
   Rust and the JVM ran only their tests. A configured `check.md` still follows `skip_on_fast`.
 - Check inference is more precise for the ecosystems it already covered:
   - Node: the package manager comes from `packageManager`, then `devEngines.packageManager`, then
-    the lockfile. `tsc` runs only when TypeScript is installed in the project, and uses `-b` when
-    `tsconfig.json` has `references`.
-  - Python: adds PDM, Hatch, and plain `.venv` projects, and `ruff format --check`. A `pytest` run
-    that collects no tests is a `warning`.
-  - Go: adds `gofmt -l`, a configured `golangci-lint`, and `go.work` workspaces.
+    the lockfile. Scripts that only the workspace packages define run across them. `tsc` runs only
+    when TypeScript is installed in the project, and uses `-b` when `tsconfig.json` has
+    `references`; when that prints TS6310, the type check relies on the build script or is `skipped`.
+  - Python: adds PDM, Hatch, `.venv` and `venv` directories, an already active environment, and
+    `ruff format --check`. A `pytest` run that collects no tests is a `warning`.
+  - Go: adds `gofmt -l`, a configured `golangci-lint`, and `go.work` workspaces, and never triggers
+    a toolchain download.
   - Rust: covers the whole workspace, respects a tracked `Cargo.lock`, never triggers a toolchain
     install, and runs a configured nextest.
   - Ruby: adds `bin/rails test` and `standardrb`. sbt 2.x uses `testFull` for full validation.

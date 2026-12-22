@@ -49,7 +49,7 @@ For `check.md`, include:
 - Lint command when available.
 - Typecheck command when available.
 - Build command when available.
-- Optional format, security, coverage, or CI gates only when configured in the project.
+- Optional format, security, coverage, or CI gates only when configured in the project. The formatter that ships with the toolchain, `gofmt` or `cargo fmt`, needs no configuration.
 - OPSX/OpenSpec gates only when `openspec/config.yaml` exists. See [openspec.md](openspec.md) for the supported version and the exact commands.
 
 For `dev.md`, include:

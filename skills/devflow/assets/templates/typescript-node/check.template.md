@@ -35,7 +35,7 @@ Example `.devflow/check.md` for an npm project. Replace each command with the pr
 ## Notes
 
 - **One-shot tests**: the test command must exit. When the `test` script is a bare `vitest`, which watches on a TTY, use `npm exec --no -- vitest run`.
-- **Project references**: when `tsconfig.json` has `references`, use `npm exec --no -- tsc -b --noEmit` (TypeScript 5.6 or later). Plain `tsc --noEmit` can pass there without checking the referenced projects.
+- **Project references**: when `tsconfig.json` has `references`, use `npm exec --no -- tsc -b --noEmit` (TypeScript 5.6 or later). Plain `tsc --noEmit` can pass there without checking the referenced projects. If it prints TS6310, which happens when a project with files of its own also has references, disable this entry and rely on a build script that type-checks.
 - **ESLint and TypeScript versions**: typescript-eslint 8.77 requires TypeScript below 6.1.0, so it does not install beside TypeScript 7. ESLint 10 dropped `.eslintrc` files.
 
 ## Additional Validations

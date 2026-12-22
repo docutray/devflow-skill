@@ -37,7 +37,7 @@ Example `.devflow/check.md` for a uv project that uses ruff and mypy. Replace ea
 
 - Poetry: `poetry run pytest`
 - PDM: `pdm run pytest`
-- venv and pip: `.venv/bin/python -m pytest`
+- venv and pip: `.venv/bin/python -m pytest`, or `venv/bin/python` when that is the directory the project uses
 
 Do not activate the environment with `source`: check commands may run under a POSIX `sh` such as dash, which has no `source`.
 
