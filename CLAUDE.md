@@ -76,7 +76,7 @@ npx skills add https://github.com/docutray/devflow-skill --skill devflow
 
 ## Build & Test Commands
 
-There is no build step or test suite. Validation is manifest linting plus manual installation testing.
+There is no build step or test suite. Validation is manifest linting plus manual installation testing. `docs/release-review.md` describes the full review of an update, with isolated installs and behavior tests in both clients.
 
 ```bash
 jq empty .claude-plugin/marketplace.json    # marketplace JSON must parse
@@ -101,10 +101,10 @@ All of them must pass. The Codex validator rejects frontmatter keys outside `nam
 npx skills add . --skill devflow
 
 /plugin marketplace add .                  # Add local marketplace
-/plugin install devflow@local              # Install for testing
+/plugin install devflow@docutray-skills    # Install for testing
 
 # After changes, uninstall and reinstall to refresh
-/plugin uninstall devflow && /plugin install devflow@local
+/plugin uninstall devflow && /plugin install devflow@docutray-skills
 ```
 
 Use `claude --debug` to troubleshoot plugin loading issues.
