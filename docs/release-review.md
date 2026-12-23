@@ -565,8 +565,9 @@ bash tests/existing-work.test.sh pr_by_hand   # one case, with the script's outp
 The second part takes each rule out of a copy of the script and expects its case to fail. `WEAK` means that a case
 passes without its rule, so it proves nothing. Run it with other git versions too (`PATH=<folder>:$PATH`): the script reads
 texts that git writes in its reflogs, and they are not a documented format. The cases run in parallel, and the totals at
-the end count those that were listed, so one that did not run is an error. The `failures_` cases let each git command of
-the script fail in turn: none of them may hide a reason to ask.
+the end count those that were listed, so one that did not run is an error. The `failures_` cases let each git and gh
+command of the script fail in turn: the output must stay the same, or the script must ask or stop. At the end, the test
+lists the lines of the script with such a command, and names those that never failed.
 
 Three limits are accepted. The first is the price of asking when the evidence is gone:
 
@@ -575,7 +576,8 @@ Three limits are accepted. The first is the price of asking when the evidence is
   too: one with a commit older than 90 days, or one that was rebased and has commits older than 30 days from before the
   rebase. Those are the limits that git documents, and what git 2.37.7 and 2.43.0 did in our tests. A build of git
   2.56.1 dropped every entry after 30 days instead, unless `gc.reflogExpire` was set; other versions were not tried.
-  The script also asks when a rebase split a commit in two, because then the branch has more commits than before.
+  The script also asks when a rebase split a commit in two, because then the branch has more commits than before, and
+  about the lower branches of a stack that `git rebase --update-refs` moved.
 
 The script cannot see the other two, and the user made these commits on purpose:
 

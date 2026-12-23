@@ -72,7 +72,7 @@ own() { git switch -q -c "$B" main; commit x w1; commit y w2; }          # the u
 worktree() { git worktree add -q --no-track -b "$B" ".devflow/worktrees/w" origin/main; W=$D/app/.devflow/worktrees/w; }
 own_pr() { own; git push -q origin "$B"; git push -q origin "$B:refs/pull/7/head"; pr 7 OPEN me false Acme "$B" "$(git rev-parse "$B")"; }
 
-run() { OUT=$(PATH="$ROOT/bin:$PATH" "$SH" "$SCRIPT" "$@" 2>"$D/err"); RC=$?; [ -z "${SHOW:-}" ] || { printf '%s\n' "$OUT"; cat "$D/err"; }; }
+run() { OUT=$(PATH="${FIRST:-}$ROOT/bin:$PATH" "$SH" "$SCRIPT" "$@" 2>"$D/err"); RC=$?; [ -z "${SHOW:-}" ] || { printf '%s\n' "$OUT"; cat "$D/err"; }; }
 fail() { echo "    $*"; BAD=1; [ -z "${QUICK:-}" ] || exit 1; } # a proof needs only the first one
 result() { # the last line, and the only result line
     [ "$RC" = 0 ] || fail "exit $RC: $(tail -n 1 "$D/err")"
@@ -184,37 +184,66 @@ signed_base() { signing; commit m m1; git push -q origin main; theirs; git switc
 signed_agreed() { signing; commit m m1; git push -q origin main; theirs; git switch -q -c "$B" main; git fetch -q origin "$X"; git reset -q --hard "$X"; run --branch "$B" --agreed; result "ask-owner $B"; shows '^  next: offer-review$'; }
 cannot_list() { # a git that fails to list commits
     own; mkdir "$D/bin"; printf '#!/bin/sh\ncase " $* " in *" rev-list --stdin "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "$D/bin/git"; chmod +x "$D/bin/git"
-    PATH="$D/bin:$PATH"; i12; result unknown; shows 'git cannot list the commits'; run --branch "$B" --agreed; result unknown
+    PATH="$D/bin:$PATH"; i12; result unknown; shows 'a command failed'; run --branch "$B" --agreed; result unknown
 }
-failing() { # a git whose call number $FAIL_AT fails, or prints a line too many with ODD=1. Calls in a pipeline
-    # run at the same time, so each one takes the first free number
-    mkdir -p "$D/fail"; cat > "$D/fail/git" <<EOF
+# The script with every git and gh command marked: "at <line>" goes before each one, and SITE holds the lines that led to it
+CALLS='(^[[:space:]]*|[(;|&{!][[:space:]]*|(^|[[:space:]])(then|do|else|if|elif)[[:space:]]+)(g|gh|git|revs|asks|has|id|facts|reflog|brings)[[:space:]]'
+mark() {
+    awk -v calls="$CALLS" 'NR == 2 { print "SITE=\"\"; export SITE; at() { SITE=\"$SITE $1\"; shift; \"$@\"; set -- $?; SITE=${SITE% *}; return $1; }" }
+        /^[[:space:]]*#/ { print; next }
+        { out = ""; s = $0; while (match(s, calls)) { m = substr(s, RSTART, RLENGTH); match(m, /[a-z]+[[:space:]]$/); cut = length(m) - RLENGTH
+            i = index(s, m); out = out substr(s, 1, i - 1 + cut) "at " NR " "; s = substr(s, i + cut); out = out substr(s, 1, RLENGTH); s = substr(s, RLENGTH + 1) }
+          print out s }' "$SCRIPT"
+}
+failing() { # a git and a gh whose call number $FAIL_AT fails, or prints a line too many with ODD=1. Calls in a
+    # pipeline run at the same time, so each one takes the first free number
+    mkdir -p "$D/fail"
+    for c in git gh; do cat > "$D/fail/$c" <<EOF
 #!/bin/sh
-n=1; set -C; until true 2>/dev/null > "$D/calls/\$n"; do n=\$((n + 1)); done; set +C; printf '%s\n' "\$*" > "$D/calls/\$n"
+n=1; set -C; until true 2>/dev/null > "$D/calls/\$n"; do n=\$((n + 1)); done; set +C; printf '%s\n' "$c \$*" > "$D/calls/\$n"
 if [ \$n = "\$FAIL_AT" ]; then
-    printf '%s\n' "\$*" > "$D/failed"
+    printf '%s\n' "$c \$*" > "$D/failed"; printf '%s\n' \$SITE >> "$D/sites"
     if [ -n "\$ODD" ]; then echo 'Good signature'; else exit 128; fi
 fi
-exec "$(command -v git)" "\$@"
+exec "$(PATH="$ROOT/bin:$PATH" command -v $c)" "\$@"
 EOF
-    chmod +x "$D/fail/git"; PATH="$D/fail:$PATH"; export FAIL_AT=0 ODD=''
+    done
+    chmod +x "$D"/fail/*; mark > "$D/marked.sh"; SCRIPT=$D/marked.sh FIRST=$D/fail:; export FAIL_AT=0 ODD=''
 }
 failing_run() { rm -rf "$D/calls" "$D/failed"; mkdir "$D/calls"; run "$@"; }
-each_failure() { # [arguments]: fail every call of the script in turn. The reason to ask or to stop must never get lost
+# Fail every call of the script in turn. The output stays the same, or it asks: nothing may get lost in silence
+each_failure() { # [arguments]
     [ $# -gt 0 ] || set -- --issue 12
-    failing; failing_run "$@"; calls=$(ls "$D/calls" | wc -l); [ "$calls" -gt 20 ] || fail "only $calls calls"
-    # The calls before this one are the same in every situation, and failures_shadow has them all
+    run "$@"; normal=$OUT; failing; failing_run "$@"; calls=$(ls "$D/calls" | wc -l); [ "$calls" -gt 20 ] || fail "only $calls calls"
+    [ "$OUT" = "$normal" ] || fail "the marked script gives something else"
+    # The calls before this one are the same in every situation, and failures_nothing has them all
     first=1; [ -n "${ALL:-}" ] || first=$(grep -l ' worktree list ' "$D/calls"/* | sed 's|.*/||'); [ -n "$first" ] || fail "no worktree list"
     for FAIL_AT in $(seq "$first" "$calls"); do
         failing_run "$@"; last=$(printf '%s\n' "$OUT" | tail -n 1)
-        [ "$RC" != 0 ] || ! printf '%s\n' "$last" | grep -Eq '^result: (continue|none|merged)' || fail "$last, when call $FAIL_AT fails: $(cat "$D/failed")"
+        [ "$RC" != 0 ] || [ "$OUT" = "$normal" ] || printf '%s\n' "$last" | grep -Eq '^result: (unknown|ask-owner)' ||
+            { [ "$last" = "${normal##*$'\n'}" ] && [ "${last#result: }" != "${last#result: merged}" ] && printf '%s\n' "$OUT" | grep -q '^  reason: the merged commit is not in this clone'; } || fail "$last, when call $FAIL_AT fails: $(cat "$D/failed")"
     done
+    [ -z "${SITES:-}" ] || sort -un "$D/sites" > "$SITES/sites.$(basename "$D")"
 }
+failures_nothing() { mkdir "$D/github"; mv "$D/acme" "$D/github/"; git remote set-url origin "$D/github/acme/app.git"; ALL=1 each_failure; }
+failures_no_gh() { export NO_GH=1; ALL=1 each_failure --issue 12 --branch x; }
+failures_renamed() { renamed; each_failure; }
+failures_pushed() { own; git push -q origin "$B"; each_failure --branch "$B"; }
+failures_rebased() { own_rebased; each_failure; }
+failures_no_reflog() { own; git reflog expire --expire=all --all; each_failure; }
+failures_rebase() { rebase_stopped; each_failure; }
+failures_by_branch() { fork_main; commit z w3; echo n > new; each_failure --branch me/main; }
+failures_stash() { own; echo n > new; git stash -q -u; each_failure; }
+failures_merged() { pr_merged; each_failure; }
+failures_pr() { # a PR beyond the limit of the list
+    own_pr; echo '[]' > "$D/prs.json"; pr 9 OPEN mate false Acme x "$(git rev-parse HEAD)" x; export DEVFLOW_PR_LIMIT=1; pr 8 OPEN me false Acme other "$(git rev-parse HEAD)" x; ALL=1 each_failure --pr 8
+}
+failures_only_remote() { own; git push -q origin "$B"; git switch -q main; git branch -qD "$B"; each_failure; }
 failures_by_hand() { theirs; git fetch -q origin "pull/45/head:$B"; moved_on; each_failure; }
-failures_expired() { rebased_reset; git reflog expire --expire-unreachable=now --all; each_failure; }
+failures_expired() { rebased_reset; commit q mine; git reflog expire --expire-unreachable=now --all; each_failure; }
 failures_agreed() { theirs; git fetch -q origin "pull/45/head:$B"; each_failure --branch "$B" --agreed; }
 failures_follows() { own; git config "branch.$B.merge" refs/pull/45/head; each_failure; }
-failures_shadow() { own; git tag origin/main; ALL=1 each_failure; }
+failures_shadow() { own; git tag origin/main; each_failure; }
 failures_author() { git switch -q -c "$B" main; commit x w1; git commit -q --amend --author 'Other <other@example.invalid>' -m w1; each_failure; }
 failures_stopped() { own; git cherry-pick HEAD > /dev/null 2>&1; each_failure; }
 failures_bot() { pr_bot_commit; each_failure; }
@@ -223,6 +252,11 @@ odd_line() { # a line in the branch's reflog that no entry can have
     own; failing; ODD=1; found=0
     for FAIL_AT in $(seq 60); do failing_run --issue 12; ! grep -q -- "log -g .* refs/heads/$B" "$D/failed" 2> /dev/null || [ "${OUT##*result: }" != unknown ] || { found=1; break; }; done
     [ "$found" = 1 ] || fail "nobody noticed it"
+}
+odd_count() { # a line too many where a number is expected: diverged must not become continue
+    own_pr; git reset -q --hard HEAD~1; commit z w3; i12; result 'diverged 7'; failing; ODD=1; found=0
+    for FAIL_AT in $(seq 70); do failing_run --issue 12; ! grep -q -- 'rev-list --count' "$D/failed" 2> /dev/null || { found=1; hides '^result: continue'; }; done
+    [ "$found" = 1 ] || fail "nothing was counted"
 }
 start_expired() { # the user rebased a stranger's branch, and git has dropped the entries from before
     theirs; git fetch -q origin "pull/45/head:$B"; moved_on; git switch -q main; commit m m1; git push -q origin main; git switch -q "$B"; git rebase -q main; commit q mine
@@ -262,6 +296,11 @@ rebase_stopped() { own; echo 1 > f; git add f; git commit -qm f; git switch -q m
 cherry_pick_stopped() { own; echo 1 > f; git add f; git commit -qm f; git switch -q main; echo 2 > f; git add f; git commit -qm f; git switch -q "$B"; git cherry-pick main > /dev/null 2>&1; i12; result "busy $B"; }
 locked() { worktree; (cd "$W" && commit x w1); git worktree lock "$W"; i12; result "busy $B"; }
 index_lock() { own; : > .git/index.lock; i12; result "busy $B"; }
+not_a_checkout() { worktree; (cd "$W" && commit x w1); rm "$W/.git"; i12; result "busy $B"; shows 'the folder is not a checkout any more'; }
+configured_hooks() { # git 2.56.1 runs them, the versions before it that we tried do not
+    own; for e in reference-transaction post-index-change; do git config --add hook.a.b.event $e; done; git config hook.a.b.command './evil.sh'; printf '#!/bin/sh\necho ran >> "%s/ran"\n' "$D" > evil.sh; chmod +x evil.sh
+    git config core.fsmonitor false; stranger git push -q origin HEAD:refs/heads/new; rm -f "$D/ran"; i12; result "ask-changes $B"; [ ! -e "$D/ran" ] || fail "a hook of the configuration ran"
+}
 folder_missing() { worktree; (cd "$W" && commit x w1); mv "$W" "$D/moved"; i12; result "busy $B"; shows 'the folder is missing'; }
 diverged() { own; git push -q origin "$B"; commit z w3; git push -q origin "$B"; git reset -q --hard HEAD~1; commit z w4; i12; result "diverged $B"; }
 behind() { own_pr; git reset -q --hard HEAD~1; i12; result "continue 7"; shows 'behind: 1'; }
@@ -315,6 +354,10 @@ agreed_not_enough() { # a stranger's pull request, whatever the user agrees to
     theirs; git fetch -q origin "pull/45/head:$B"; pr 45 OPEN someone false someone x "$X"; run --branch "$B" --agreed; result "ask-owner $B"; shows '^  next: offer-review$'
     run --pr 45 --agreed; result 'review-only 45'
 }
+renamed() { # the user's PR, whose local branch has another name, with a stranger's commit on top
+    own_pr; git branch -m "$B" mine; git config branch.mine.remote origin; git config branch.mine.merge "refs/heads/$B"; theirs; git fetch -q origin "$X"; git merge -q --no-edit "$X"
+}
+pr_other_local_name() { renamed; i12; result 'ask-owner 7'; shows '^  local: [0-9a-f]+ mine$'; shows '^  next: offer-review$'; }
 named_pr() { own; theirs; pr 45 OPEN someone false someone x "$X" x; run --issue 12 --pr 45; result 'review-only 45'; shows 'candidate: own-branch'; }
 named_branch() { own_pr; stranger git push -q origin HEAD:refs/heads/mate/other; run --issue 12 --branch mate/other; result 'ask-owner mate/other'; shows 'candidate: own-pr'; run --issue 12 --branch mate/other --agreed; result 'continue mate/other'; }
 not_fetched() { # the clone fetches only main, so the commit that the remote has on the branch is not here
@@ -340,6 +383,11 @@ number_in_name() { git branch chore/node-12 main; i12; result none; shows '^name
 issue_closed() { echo CLOSED > "$D/issue"; i12; result 'closed 12'; }
 limit_shown() { theirs; pr 1 OPEN mate false Acme a "$X" x; pr 2 OPEN mate false Acme b "$X" x; export DEVFLOW_PR_LIMIT=2; i12; unset DEVFLOW_PR_LIMIT; result none; shows 'LIMIT REACHED'; }
 no_gh() { own; export NO_GH=1; i12; unset NO_GH; result "unknown $B"; }
+gh_fails_on_github() { # a failure of gh could hide a pull request, unless there is no gh
+    mkdir "$D/github"; mv "$D/acme" "$D/github/"; git remote set-url origin "$D/github/acme/app.git"; export NO_GH=1; i12; result unknown; unset NO_GH
+    mkdir "$D/tools"; for c in "$SH" git sh awk basename cat comm cp cut grep head join mktemp mv rm sed sort tail tr; do ln -s "$(command -v "$c")" "$D/tools/"; done
+    OUT=$(PATH="$D/tools" "$SH" "$SCRIPT" --issue 12 2> "$D/err"); RC=$?; result none; shows '^prs: not read'
+}
 no_network() { own; git remote set-url origin "$D/nowhere/app.git"; run --issue 12 --remote origin; result unknown; shows '^fetch: failed'; }
 bad_arguments() { for a in '--branch -x' '--base -x --issue 12' '--issue 12x' '--issue' '--what 1' '' '--branch a..b' '--issue 12 --agreed'; do run $a; [ "$RC" = 2 ] || fail "'$a': exit $RC"; [ -z "$OUT" ] || fail "'$a' printed: $OUT"; done; }
 odd_names() { n="feat/issue-12-\$(id)-\`id\`-'q'\"|&"; git switch -q -c "$n" main; commit x w1; git push -q origin "$n"; i12; result "continue $n"; }
@@ -349,13 +397,13 @@ signed_base signed_agreed cannot_list start_expired middle_expired end_expired r
 pr_by_hand pr_merged_in commit_on_top fast_forwarded amended_after rebased_by_user from_rebased reset_and_back force_moved cherry_pick_ff rebase_i_unchanged
 rebase_onto_theirs branch_named_pick log_text_only mailed_patch other_author follows_pull_ref follows_url no_reflog other_machine only_on_origin stacked worktree_gone
 base_shadowed base_shadowed_tag base_is_a_pr base_given
-dirty_worktree dirty_main squash_waiting rebase_stopped cherry_pick_stopped locked index_lock folder_missing diverged behind stashed review_worktree runs_nothing changes_nothing
+dirty_worktree dirty_main squash_waiting rebase_stopped cherry_pick_stopped locked index_lock folder_missing not_a_checkout configured_hooks diverged behind stashed review_worktree runs_nothing changes_nothing
 pr_own pr_own_by_number pr_own_by_branch pr_own_not_local fork_main pr_from_base_main pr_from_their_fork pr_moved pr_bot_commit pr_teammate_commit stranger_on_own_pr
 pr_merged pr_closed branch_merged bot_pr_and_own bot_pr_only stranger_pr stranger_same_name teammate_pr two_own
 agreed_remote agreed_unpushed agreed_teammate agreed_other_pr agreed_bot_commit agreed_not_enough
-named_pr named_branch not_fetched named_new named_fork_branch named_same_name reasons_after_own_pr
-nothing whole_number refs_in_body version_in_name number_in_name issue_closed limit_shown no_gh no_network bad_arguments odd_names
-failures_by_hand failures_expired failures_agreed failures_follows failures_shadow failures_author failures_stopped failures_bot failures_dirty odd_line"
+pr_other_local_name named_pr named_branch not_fetched named_new named_fork_branch named_same_name reasons_after_own_pr
+nothing whole_number refs_in_body version_in_name number_in_name issue_closed limit_shown no_gh gh_fails_on_github no_network bad_arguments odd_names
+failures_nothing failures_no_gh failures_renamed failures_pushed failures_rebased failures_no_reflog failures_rebase failures_by_branch failures_stash failures_merged failures_pr failures_only_remote failures_by_hand failures_expired failures_agreed failures_follows failures_shadow failures_author failures_stopped failures_bot failures_dirty odd_line odd_count"
 
 
 # ------------------------------------------------------------- rules taken out
@@ -412,6 +460,13 @@ rule() {
         limit) echo 's/, LIMIT REACHED/,/' ;;
         gh_needed) echo 's/\[ "\$read_prs" = yes \] || echo "gh cannot/true || echo "gh cannot/' ;;
         remote_commit_needed) echo 's/ echo cat-file >>"\$tmp\/broken"; fi/ fi/' ;;
+        local_name) echo 's/^    awk -F .*"\$tmp\/upstreams" && return$/    :/' ;;
+        git_folder) echo '/is not a checkout any more/d' ;;
+        gh_hides) echo 's/then echo gh >>"\$tmp\/broken"; fi/then :; fi/' ;;
+        branches_read) echo 's/|| echo for-each-ref >>"\$tmp\/broken"/|| :/' ;;
+        checkout_read) echo 's/; echo rev-parse >>"\$tmp\/broken"$//' ;;
+        own_hooks) echo 's/^    export "GIT_CONFIG_KEY_.*/    :/' ;;
+        numbers_only) echo "s/'' | \\*\\[!0-9\\]\\*) found/'') found/" ;;
         fork_name) echo 's/print "it has the name of/x = "it has the name of/' ;;
         named_is_ours) echo 's/ || \[ -z "\$hr" \]; }; } || named=yes/; }; } || named=yes/' ;;
         fetch_needed) echo '/without the network/d; s/^    : >"\$tmp\/ls/    :; : >"$tmp\/ls/' ;;
@@ -471,6 +526,7 @@ hostile_own: plain_status
 hostile_theirs: encoding
 cannot_list: failures
 odd_line: shape failures
+odd_count: numbers_only
 failures_follows: no_is_not_failure
 start_expired: parents_known
 middle_expired: parents_known tip_known
@@ -484,10 +540,21 @@ reasons_after_own_pr: named_first
 limit_shown: limit
 no_gh: gh_needed
 no_network: fetch_needed
+pr_other_local_name: local_name
+not_a_checkout: git_folder
+gh_fails_on_github: gh_hides
+failures_renamed: branches_read
+failures_rebase: checkout_read
 fork_branch_name: fork_name
 named_fork_branch: named_is_ours
 not_fetched: remote_commit_needed
 "
+
+# Only a git with hooks in the configuration can prove that they are turned off
+if (cd "$ROOT" && git init -q hooks && cd hooks && git config hook.a.event reference-transaction && git config hook.a.command 'echo x >> ../ran; true' && git commit -q --allow-empty -m x && [ -e ../ran ]) 2> /dev/null; then
+    PROOFS="${PROOFS}configured_hooks: own_hooks
+"
+else NOTE='left out: the proof of configured_hooks, because this git has no hooks in the configuration'; fi
 
 check() ( BAD=0; setup; "$1"; exit "$BAD" )
 
@@ -514,15 +581,23 @@ case ${1:-} in
 esac
 
 # Every case and every proof writes a file of its own, and a missing one is an error
-R=$ROOT/results; mkdir "$R"; export SCRIPT SH
+R=$ROOT/results; mkdir "$R"; export SCRIPT SH SITES=$R
 PROOF_LINES=$(grep -n . <<< "$PROOFS" | cut -d : -f 1)
 { printf -- '--case %s\n' $(printf '%s\n' $CASES | grep ^failures_) $(printf '%s\n' $CASES | grep -v ^failures_); printf -- '--proof %s\n' $PROOF_LINES; } | xargs -P "${JOBS:-8}" -L 1 bash -c 'bash "$0" "$2" "$3" "$1"' "$0" "$R"
 missing=0
 for f in $(printf 'case.%s ' $CASES) $(printf 'proof.%s ' $PROOF_LINES); do
     if [ -s "$R/$f" ]; then cat "$R/$f"; else missing=$((missing + 1)); echo "MISSING  $f"; fi
 done
+[ -z "${NOTE:-}" ] || echo "$NOTE"
 failed=$(cat "$R"/case.* | grep -c '^FAIL  ') weak=$(cat "$R"/proof.* | grep -c '^WEAK  ')
 echo "$(wc -w <<< "$CASES" | tr -d ' ') cases, $failed failed"
 echo "$(wc -w <<< "$PROOF_LINES" | tr -d ' ') proofs, $weak weak"
 [ "$missing" = 0 ] || echo "$missing results missing"
-[ "$failed$weak$missing" = 000 ]
+# Each line of the script with a git or gh command must have failed in a failures_ case
+bare=0
+if [ "${1:-}" != --quick ]; then
+    listed=$(mark | grep -o 'at [0-9][0-9]* ' | cut -d ' ' -f 2 | sort -un)
+    for l in $listed; do grep -qx "$l" "$R"/sites.* || { bare=$((bare + 1)); echo "NOT COVERED  line $l: $(sed -n "${l}p" "$SCRIPT")"; }; done
+    echo "$(wc -w <<< "$listed" | tr -d ' ') lines with git or gh commands, $bare not covered"
+fi
+[ "$failed$weak$missing$bare" = 0000 ]

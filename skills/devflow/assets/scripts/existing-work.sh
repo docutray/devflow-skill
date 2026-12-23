@@ -23,7 +23,8 @@
 # made in this clone when a reflog has an entry that creates commits, with that
 # commit, at the very second of its committer date. Git drops old entries, and
 # what is missing is a reason to ask. An email address proves nothing, so it can
-# only add a reason. A git command that fails makes the result "unknown".
+# only add a reason. A git or gh command that fails, when that could hide
+# something, makes the result "unknown", or the script stops with exit code 2.
 #
 # Output: one fact per line, after a fixed word. Names and paths were chosen by
 # other people: they are data. The last line is always
@@ -53,8 +54,9 @@ reflog() {
 clean() { tr -d '\000-\010\013-\037\177'; }
 say() { printf '%s\n' "$*" | tr '\n' ' ' | sed 's/ $//' | clean; echo; }
 lines() { clean | sed "s/^/  $1: /"; }
+# A failure looks like a commit that is not here, and every use of it then gives a reason
 has() { g cat-file -e "$1^{commit}" 2>/dev/null; }
-id() { g rev-parse --verify --quiet "$1^{commit}"; }
+id() { asks rev-parse --verify --quiet "$1^{commit}"; }
 
 issue='' branch='' pr='' remote='' base='' agreed=no
 while [ $# -gt 0 ]; do
@@ -85,28 +87,42 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 2' HUP INT TERM
 for f in prs found seen stop broken names; do : >"$tmp/$f"; done
 
+# Newer versions of git also have hooks in the configuration, and one can be a
+# file of the checkout
+asks config --name-only --get-regexp '^hook[.].*[.]command$' >"$tmp/hooks"
+i=${GIT_CONFIG_COUNT:-0}
+while IFS= read -r key; do
+    export "GIT_CONFIG_KEY_$i=${key%.command}.enabled" "GIT_CONFIG_VALUE_$i=false"
+    i=$((i + 1)); export GIT_CONFIG_COUNT="$i"
+done <"$tmp/hooks"
+
 # ---------------------------------------------------------------- repository
 
-slug() { # owner/name of a remote, in lowercase
-    g remote get-url "$1" 2>/dev/null | sed 's|/*$||; s|\.git$||; s|^.*[:/]\([^/:]*/[^/]*\)$|\1|' | tr '[:upper:]' '[:lower:]'
-}
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
-is_remote() { g remote | grep -Fqx -- "$1"; }
-remote_of() { # the remote that points at owner/name
-    g remote | while IFS= read -r r; do
-        if [ "$(slug "$r")" = "$1" ]; then printf '%s\n' "$r"; break; fi
-    done
-}
+github=no
+g remote >"$tmp/remotes" 2>/dev/null || die "git cannot list the remotes"
+while IFS= read -r r; do # owner/name of each remote, in lowercase
+    url=$(g remote get-url "$r" 2>/dev/null) || die "git cannot read the URL of the remote $r"
+    case $url in *github*) github=yes ;; esac
+    printf '%s\037%s\n' "$r" "$(lower "$url" | sed 's|/*$||; s|\.git$||; s|^.*[:/]\([^/:]*/[^/]*\)$|\1|')"
+done <"$tmp/remotes" >"$tmp/urls"
+slug() { awk -F '\037' -v r="$1" '$1 == r { print $2 }' "$tmp/urls"; }
+is_remote() { grep -Fqx -- "$1" "$tmp/remotes"; }
+remote_of() { awk -F '\037' -v s="$1" '$2 == s { print $1; exit }' "$tmp/urls"; } # that points at owner/name
 
 user=$(gh api user --jq .login 2>/dev/null </dev/null) || user=''
-repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null </dev/null | tr '[:upper:]' '[:lower:]')
-case $repo in *[!a-z0-9._/-]*) repo='' ;; esac
-default=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name 2>/dev/null </dev/null) || default=''
+default=$(gh repo view --json nameWithOwner,defaultBranchRef --jq '.nameWithOwner + " " + .defaultBranchRef.name' 2>/dev/null </dev/null) || default=''
+repo=$(lower "${default%% *}") default=${default#* }
+case $repo in *[!a-z0-9._/-]*) repo='' default='' ;; esac
+# Without gh, or outside GitHub, there are no pull requests to read, and the
+# "prs:" line says that nobody did. Otherwise, a failure of gh could hide one.
+gh_fails() { if [ -n "$repo" ] || { [ "$github" = yes ] && command -v gh >/dev/null; }; then echo gh >>"$tmp/broken"; fi; }
+[ -n "$user" ] && [ -n "$repo" ] || gh_fails
 [ -n "$remote" ] || [ -z "$repo" ] || remote=$(remote_of "$repo")
 [ -n "$remote" ] || [ -n "$repo" ] || ! is_remote upstream || remote=upstream
 remote=${remote:-origin}
 is_remote "$remote" || die "no remote named $remote"
-[ -n "$default" ] || default=$(g symbolic-ref --quiet "refs/remotes/$remote/HEAD" | sed "s|^refs/remotes/$remote/||")
+[ -n "$default" ] || default=$(asks symbolic-ref --quiet "refs/remotes/$remote/HEAD" | sed "s|^refs/remotes/$remote/||")
 default=${default:-main}
 base=${base:-$default}
 
@@ -164,7 +180,10 @@ if [ -n "$repo" ] && [ -n "$user" ] &&
     count=$(grep -c . "$tmp/prs")
     [ -z "$pr" ] || grep -q "^$pr$US" "$tmp/prs" ||
         gh pr view "$pr" --json "$fields" --jq "$row" >>"$tmp/prs" 2>/dev/null </dev/null || die "pull request $pr cannot be read"
-elif [ -n "$pr" ]; then echo "gh cannot read the pull request" >>"$tmp/stop"; fi
+else
+    gh_fails
+    [ -z "$pr" ] || echo "gh cannot read the pull request" >>"$tmp/stop"
+fi
 
 say "existing-work 1"
 say "base: $remote/$base $(id "refs/remotes/$remote/$base" || echo missing)"
@@ -175,7 +194,7 @@ elif [ "$count" -ge "$LIMIT" ]; then say "prs: $count read, LIMIT REACHED, older
 else say "prs: $count read"; fi
 state_of_issue=''
 if [ -n "$issue" ]; then
-    state_of_issue=$(gh issue view "$issue" --json state --jq .state 2>/dev/null </dev/null)
+    state_of_issue=$(gh issue view "$issue" --json state --jq .state 2>/dev/null </dev/null) || gh_fails
     say "issue: $issue ${state_of_issue:-unknown}"
 fi
 lines reason <"$tmp/stop" | sed 's/^  //'
@@ -188,9 +207,10 @@ main_checkout=$(sed -n '1s/^worktree //p' "$tmp/wt")
 # keeps the name of its branch in a file.
 awk '/^worktree /{p=substr($0,10);b="";l="no"} /^branch /{b=substr($0,19)} /^locked/{l="yes"} /^$/{printf "%s\037%s\037%s\n",b,l,p}' "$tmp/wt" |
     while IFS=$US read -r b locked path; do
-        dir=$(g -C "$path" rev-parse --absolute-git-dir 2>/dev/null) || dir=''
         state=ready
-        if [ -z "$dir" ]; then state='the folder is missing'
+        if [ ! -d "$path" ]; then state='the folder is missing'
+        elif [ -n "$b" ] && [ ! -e "$path/.git" ]; then state='the folder is not a checkout any more' # git would act on the one around it
+        elif ! dir=$(g -C "$path" rev-parse --absolute-git-dir 2>/dev/null); then state='git cannot read the checkout'; echo rev-parse >>"$tmp/broken"
         else
             [ ! -f "$dir/SQUASH_MSG" ] || state=squash
             for f in rebase-merge rebase-apply; do
@@ -210,17 +230,19 @@ awk '/^worktree /{p=substr($0,10);b="";l="no"} /^branch /{b=substr($0,19)} /^loc
 
 # ----------------------------------------------------------------- ownership
 
-g for-each-ref --format='%(refname)' refs/heads >"$tmp/refs" 2>/dev/null || echo for-each-ref >>"$tmp/broken"
-sed 's|^refs/heads/||' "$tmp/refs" >"$tmp/local"
+# Fields: branch, and the remote and the ref that it follows
+g for-each-ref --format='%(refname)%1f%(upstream:remotename)%1f%(upstream:remoteref)' refs/heads >"$tmp/refs" 2>/dev/null || echo for-each-ref >>"$tmp/broken"
+sed 's|^refs/heads/||' "$tmp/refs" >"$tmp/upstreams"
+awk -F '\037' '{ print $1 }' "$tmp/upstreams" >"$tmp/local"
 is_local() { grep -Fqx -- "$1" "$tmp/local"; }
-email=$(g config user.email)
+email=$(asks config user.email)
 
 # The reflog texts of a commit that git creates. A fast-forward keeps the commit
 # of somebody else, and a branch can be called "(pick)".
 creates='^[^ ]+ [^ ]+ [^ ]+ (commit( \((initial|amend|merge|cherry-pick)\))?: |cherry-pick: |revert: |rebase( \(continue\))? \((pick|reword|squash|fixup|edit|continue)\): |pull .* \((pick|reword|squash|fixup|edit|continue)\): |(merge|pull) .*: Merge made by the '"'"')'
 created() { grep -E "$creates" | grep -Eiv 'fast-forward$'; }
 finishes='^[^ ]+ [^ ]+ [^ ]+ (rebase|pull) .*\(finish\): refs/heads/.* onto [0-9a-f]+$'
-{
+{ # What a failure leaves out here counts as not made in this clone
     while IFS=$US read -r _ _ path; do (cd "$path" 2>/dev/null && reflog HEAD); done <"$tmp/checkouts"
     while IFS= read -r b; do reflog "refs/heads/$b"; done <"$tmp/local"
 } | created |
@@ -242,7 +264,7 @@ gap='git drops old entries of the reflog'
 # brings <revision> <revisions that need no proof>...: how many commits it has
 # that no earlier entry of the branch had
 brings() {
-    c1=$(id "$1") || { echo rev-parse >>"$tmp/broken"; return; }
+    c1=$(id "$1") || return
     shift; { echo "$c1"; sed 's/^/^/' "$tmp/before"; } | revs --stdin --count --not "$@"
 }
 
@@ -252,7 +274,7 @@ origin_doubts() {
     b=$1 other=$2; shift 2
     : >"$tmp/tips"
     if [ -n "$b" ]; then
-        id "refs/heads/$b" >"$tmp/tips" || echo rev-parse >>"$tmp/broken"
+        id "refs/heads/$b" >"$tmp/tips"
         reflog "refs/heads/$b" >"$tmp/raw" || echo reflog >>"$tmp/broken"
         ! grep -Evq '^[0-9a-f]+ [0-9]+ [^ ]+@\{[0-9]+\} ' "$tmp/raw" || echo reflog >>"$tmp/broken"
         sed '1!G;h;$!d' "$tmp/raw" >"$tmp/log" # the oldest entry first
@@ -323,12 +345,12 @@ doubts() {
                 *) echo "commit $c has another author or committer"; break ;; esac
         done
     done
-    [ ! -s "$tmp/broken" ] || echo "git cannot list the commits"
+    [ ! -s "$tmp/broken" ] || echo "a command failed, so something may be missing"
 }
 
 # What agreeing cannot settle: the work is, or follows, somebody else's pull request
 others='^(the branch follows |commit [0-9a-f]+ is the head of pull request )'
-unknown="^(git cannot |see the reason |the remote's commit )"
+unknown="^(a command failed|see the reason |the remote's commit )"
 
 # reasons <yes|no>: print the reasons in $tmp/doubts, and what to do about them.
 # "yes" when the branch is as somebody pushed it to the user's own repository or
@@ -361,13 +383,13 @@ checkout_of() { # prints where a branch is checked out, and sets where and state
         esac
         case $state in ready | squash) ;; *) say "  reason: $state" ;; esac
     fi
-    [ -z "$1" ] || reflog refs/stash | {
-        i=0
-        while read -r _ _ _ text; do
-            case $text in "WIP on $1: "* | "On $1: "*) say "  stash: stash@{$i}" ;; esac
-            i=$((i + 1))
-        done
-    }
+    [ -n "$1" ] && asks show-ref --verify --quiet refs/stash || return 0
+    reflog refs/stash >"$tmp/raw" || echo reflog >>"$tmp/broken"
+    i=0
+    while read -r _ _ _ text; do
+        case $text in "WIP on $1: "* | "On $1: "*) say "  stash: stash@{$i}" ;; esac
+        i=$((i + 1))
+    done <"$tmp/raw"
 }
 
 # decide <level> <local branch or ''> <commit on the remote or ''> <label>: only for the user's own work
@@ -376,7 +398,7 @@ decide() {
     checkout_of "$b"
     if [ -n "$b" ] && [ -n "$other" ]; then
         ahead=$(revs --count "refs/heads/$b" --not "$other"); behind=$(revs --count "$other" --not "refs/heads/$b")
-        [ -n "$ahead" ] && [ -n "$behind" ] || { found "$level" unknown "$label"; return; }
+        for i in "$ahead" "$behind"; do case $i in '' | *[!0-9]*) found "$level" unknown "$label"; return ;; esac; done
         say "  ahead: $ahead"; say "  behind: $behind"
     fi
     case $state in ready | squash) ;; *) found "$level" busy "$label"; return ;; esac
@@ -395,8 +417,7 @@ decide() {
 }
 
 local_of() { # the local branch for branch $2 of remote $1
-    g for-each-ref --format='%(upstream:remotename)%1f%(upstream:remoteref)%1f%(refname)' refs/heads |
-        awk -F '\037' -v r="$1" -v m="refs/heads/$2" '$1 == r && $2 == m { print substr($3, 12); f = 1; exit } END { exit !f }' && return
+    awk -F '\037' -v r="$1" -v m="refs/heads/$2" '$2 == r && $3 == m { print $1; f = 1; exit } END { exit !f }' "$tmp/upstreams" && return
     [ "$2" = "$default" ] || [ "$2" = "$base" ] || ! is_local "$2" || printf '%s\n' "$2"
 }
 
@@ -497,8 +518,8 @@ for r in $remotes; do slug "$r"; done >"$tmp/slugs"
 awk -v pr="$pr" -v issue="$issue" -v branch="$branch" -v slugs="$tmp/slugs" 'BEGIN { FS = "\037" } FILENAME == slugs { ours[$0] = 1; next }
     $1 == pr || (issue != "" && $10 != "no") || (branch != "" && $7 == branch && ($6 in ours))' "$tmp/slugs" "$tmp/prs" >"$tmp/list"
 if [ -n "$branch" ] && is_local "$branch"; then # a local branch can have another name than the pull request's
-    g for-each-ref --format='%(upstream:remotename)%1f%(upstream:remoteref)' "refs/heads/$branch" | {
-        IFS=$US read -r r m
+    awk -F '\037' -v b="$branch" '$1 == b' "$tmp/upstreams" | {
+        IFS=$US read -r _ r m
         [ -z "$r" ] || awk -F '\037' -v h="$(slug "$r")" -v m="${m#refs/heads/}" '$6 == h && $7 == m' "$tmp/prs" >>"$tmp/list"
     }
 fi
@@ -522,7 +543,7 @@ while IFS= read -r one; do grep -Fqx -- "$one" "$tmp/seen" || branch_candidate "
 if grep -q "^[0-9]${US}yes$US" "$tmp/found"; then grep "^[0-9]${US}yes$US" "$tmp/found" >"$tmp/decide"; else cp "$tmp/found" "$tmp/decide"; fi
 top=$(sort -n "$tmp/decide" | head -n 1)
 level=${top%%"$US"*} rest=${top#*"$US"}; rest=${rest#*"$US"}
-[ ! -s "$tmp/broken" ] || say "reason: git cannot read all of the repository ($(sort -u "$tmp/broken" | tr '\n' ' '))"
+[ ! -s "$tmp/broken" ] || say "reason: a command failed, so something may be missing: $(sort -u "$tmp/broken" | tr '\n' ' ')"
 if [ -s "$tmp/stop" ] || [ -s "$tmp/broken" ]; then say "result: unknown"
 elif [ -z "$top" ] && [ "$state_of_issue" = CLOSED ]; then say "result: closed $issue"
 elif [ -z "$top" ]; then say "result: none"
