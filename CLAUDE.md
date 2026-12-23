@@ -147,7 +147,7 @@ References link to each other's headings by anchor (`check.md#configuration-form
 
 ### Markdown
 - YAML frontmatter for metadata, ATX-style headers, code blocks with language specifiers
-- Commands in the references put placeholders for names, titles, and paths in single quotes; see core principle 10 in `SKILL.md`
+- In the references, put placeholders for titles, labels, branch names, and repository paths in single quotes; see core principle 10 in `SKILL.md`
 
 ### JSON
 - 4-space indentation
