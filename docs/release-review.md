@@ -756,8 +756,7 @@ Each result is runs that passed / runs made. A run counts only if every turn fin
 
 ### v2.8.0
 
-One run on `a5dbe5c` failed and led to a change in the text, `69fc521`. No model has tried that change
-yet.
+One run on `a5dbe5c` failed and led to changes in the text, the first of them `69fc521`. No model has tried them yet.
 
 #### Commit `a5dbe5c`
 
