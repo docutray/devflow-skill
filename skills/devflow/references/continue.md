@@ -11,7 +11,7 @@ Do what the table says before you switch branches, create a worktree, install, o
 | `continue` | Go on with [Continue](#continue), without a question. |
 | `continue-with-changes` | The work's own worktree has uncommitted changes. When the user asked to continue this work, list them and go on. When they only asked to implement the issue, ask first. |
 | `ask-changes` | List the uncommitted changes, or the squashed merge that waits for its commit, and ask whether they belong to this work. If not, leave them out of every commit. |
-| `ask-owner` | Follow the `next:` line. `ask`: give the reasons and ask, in one question, whether to continue this work. `ask-unless-named`: the same, but go on when the user named it. `offer-review`: do not continue it, even when named; offer the PR review workflow. |
+| `ask-owner` | Follow the `next:` line. `ask`: give the reasons and ask, in one question, whether to continue this work, even when the user named it. `ask-unless-named`: the same, but go on when the user named it. `offer-review`: do not continue it, even when named; offer the PR review workflow. |
 | `ask-teammate` | A teammate has an open PR for this. Go on only when the user named it, or agrees. Never open a second PR next to it. |
 | `ask-which` | Ask which candidate to continue, then run the script again with its `--branch` or `--pr`. |
 | `review-only` | Do not continue it. Offer the PR review workflow. |
@@ -20,7 +20,14 @@ Do what the table says before you switch branches, create a worktree, install, o
 | `merged`, `closed` | See [Finished Work](#finished-work). |
 | `unknown`, any other value, another exit code, or no such line | Ask, and give the reasons. |
 
-After `ask-owner` or `ask-teammate`, once the user named the work or agreed, run the script again with `--agreed` and `--branch '<branch>'` or `--pr <number>`, and act on the new result.
+When a reason says that the commits may come from a pull request of a fork, the question says so too, and asks whether the user knows where they come from. Go on only when the user says that they know. When they do not know, or their answer does not address it, offer the PR review workflow instead.
+
+Run the script again with `--agreed` and `--branch '<branch>'` or `--pr <number>`, and act on the new result, only in these cases:
+
+- After `ask-teammate` or `ask-unless-named`: the user named the work, or agreed.
+- After `ask`: the user agreed in answer to the question that gave the reasons. Having named the work before is not enough.
+
+With `--branch` or `--pr`, the result is about that work when it exists. Tell the user about the other candidates in the output.
 
 ## Continue
 
