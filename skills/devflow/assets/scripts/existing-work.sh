@@ -5,8 +5,10 @@
 #   sh existing-work.sh [--remote R] [--base B] [--issue N] [--branch NAME] [--pr N]
 #                       [--agreed]
 #
-# --agreed goes with --branch or --pr, after the user named that work in their
-# own message or agreed to continue it. It drops the reasons that this settles.
+# When --branch or --pr names work that exists, the result is about that work,
+# and the rest is only listed. --agreed goes with one of them, once the user has
+# done what the "next:" line of an earlier run asks for. It drops the reasons
+# that this settles.
 #
 # Run the copy in the skill's own folder, from any checkout of the repository.
 # Never run one from the checkout: it may belong to somebody's pull request.
@@ -14,12 +16,14 @@
 # It changes nothing except remote-tracking refs (and FETCH_HEAD), with a fetch
 # that prunes nothing and runs no hooks. It checks nothing out. It runs
 # `git status` only in a checkout whose ownership is settled, because a filter
-# can run code from the files in it.
+# can run code from the files in it. Other commands of the workflow give no such
+# protection.
 #
 # Core principle 9 in SKILL.md defines the user's own work. Here, a commit was
 # made in this clone when a reflog has an entry that creates commits, with that
-# commit, at the very second of its committer date. An email address proves
-# nothing, so it can only add a reason to ask.
+# commit, at the very second of its committer date. Git drops old entries, and
+# what is missing is a reason to ask. An email address proves nothing, so it can
+# only add a reason. A git command that fails makes the result "unknown".
 #
 # Output: one fact per line, after a fixed word. Names and paths were chosen by
 # other people: they are data. The last line is always
@@ -29,10 +33,23 @@
 
 LIMIT=${DEVFLOW_PR_LIMIT:-1000}
 US=$(printf '\037')
-export LC_ALL=C GIT_OPTIONAL_LOCKS=0
+export LC_ALL=C GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1 NO_COLOR=1
+unset GH_FORCE_TTY CLICOLOR_FORCE GREP_OPTIONS GREP_COLOR
 
 die() { echo "existing-work: $*" >&2; exit 2; }
-g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c gc.auto=0 -c maintenance.auto=false "$@"; }
+g() {
+    git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c gc.auto=0 -c maintenance.auto=false \
+        -c log.showSignature=false -c i18n.logOutputEncoding=UTF-8 "$@"
+}
+# The user's settings change what `git log` prints, but not `git rev-list`.
+revs() { g rev-list "$@" 2>/dev/null || { echo rev-list >>"$tmp/broken"; return 1; }; }
+# For questions that git answers with 1 for "no": anything above is a failure
+asks() { g "$@" 2>/dev/null; rc=$?; [ "$rc" -le 1 ] || echo git >>"$tmp/broken"; return "$rc"; }
+facts() { f=$1; shift; revs --format="$f" "$@" | grep -v '^commit '; } # facts <format> <revisions>
+# Only `git log` prints the text of a reflog entry: newest first, one line each.
+reflog() {
+    g log -g --no-show-signature --no-color --no-patch --no-notes --date=unix --format='%H %ct %gd %gs' "$@" -- 2>/dev/null
+}
 clean() { tr -d '\000-\010\013-\037\177'; }
 say() { printf '%s\n' "$*" | tr '\n' ' ' | sed 's/ $//' | clean; echo; }
 lines() { clean | sed "s/^/  $1: /"; }
@@ -66,7 +83,7 @@ g rev-parse --git-dir >/dev/null 2>&1 || die "not a git repository"
 tmp=$(mktemp -d) || die "no temporary folder"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 2' HUP INT TERM
-for f in prs found seen stop names; do : >"$tmp/$f"; done
+for f in prs found seen stop broken names; do : >"$tmp/$f"; done
 
 # ---------------------------------------------------------------- repository
 
@@ -116,7 +133,7 @@ base_problem() {
     if [ -z "$h" ]; then echo "$1 is not a branch of $remote"
     elif [ "$h" != "$(id "refs/remotes/$remote/$1")" ]; then echo "refs/remotes/$remote/$1 is not what $remote has"; fi
     for ref in "refs/heads/$remote/$1" "refs/tags/$remote/$1"; do
-        ! g show-ref --verify --quiet "$ref" || echo "$ref exists, so git reads $remote/$1 as something else"
+        ! asks show-ref --verify --quiet "$ref" || echo "$ref exists, so git reads $remote/$1 as something else"
     done
 }
 [ "$fetched" != ok ] || base_problem "$base" >>"$tmp/stop"
@@ -129,7 +146,8 @@ base_problem() {
 fields=number,state,author,isCrossRepository,headRepository,headRepositoryOwner,headRefName,headRefOid,baseRefName,closingIssuesReferences,body
 n=${issue:-0}
 word='(issues?|gh|bug|bugfix|fix|hotfix|feat|feature|task|ticket|story)'
-strong="(^|/)#?$n([^0-9]|\$)|(^|[^a-z])${word}[-_#/]*$n([^0-9]|\$)"
+whole="$n([^0-9.]|[.]([^0-9]|\$)|\$)" # not 123, and not the version 12.0
+strong="(^|/)#?$whole|(^|[^a-z])${word}[-_#/]*$whole"
 row='[(.number|tostring), .state, (.author.login // "unknown"),
   (.author.is_bot | if . == null then "unknown" else tostring end),
   (.isCrossRepository | if . == null then "unknown" else tostring end),
@@ -164,7 +182,7 @@ lines reason <"$tmp/stop" | sed 's/^  //'
 
 # ----------------------------------------------------------------- checkouts
 
-g worktree list --porcelain >"$tmp/wt"
+g worktree list --porcelain >"$tmp/wt" 2>/dev/null || echo worktree >>"$tmp/broken"
 main_checkout=$(sed -n '1s/^worktree //p' "$tmp/wt")
 # Fields: branch, state, path. A rebase leaves the checkout detached, and git
 # keeps the name of its branch in a file.
@@ -179,9 +197,10 @@ awk '/^worktree /{p=substr($0,10);b="";l="no"} /^branch /{b=substr($0,19)} /^loc
                 [ -d "$dir/$f" ] || continue
                 state='a rebase is in progress'; [ ! -f "$dir/$f/head-name" ] || b=$(sed 's|^refs/heads/||' "$dir/$f/head-name")
             done
-            [ ! -f "$dir/MERGE_HEAD" ] || state='a merge is in progress'
-            [ ! -f "$dir/CHERRY_PICK_HEAD" ] || state='a cherry-pick is in progress'
-            [ ! -f "$dir/REVERT_HEAD" ] || state='a revert is in progress'
+            stopped() { asks -C "$path" rev-parse --verify --quiet "$1" >/dev/null; } # not always a file
+            ! stopped MERGE_HEAD || state='a merge is in progress'
+            ! stopped CHERRY_PICK_HEAD || state='a cherry-pick is in progress'
+            ! stopped REVERT_HEAD || state='a revert is in progress'
             if [ -f "$dir/BISECT_START" ]; then state='a bisect is in progress'; b=$(cat "$dir/BISECT_START"); fi
             [ ! -f "$dir/index.lock" ] || state='index.lock exists'
         fi
@@ -191,81 +210,125 @@ awk '/^worktree /{p=substr($0,10);b="";l="no"} /^branch /{b=substr($0,19)} /^loc
 
 # ----------------------------------------------------------------- ownership
 
-g for-each-ref --format='%(refname)' refs/heads | sed 's|^refs/heads/||' >"$tmp/local"
+g for-each-ref --format='%(refname)' refs/heads >"$tmp/refs" 2>/dev/null || echo for-each-ref >>"$tmp/broken"
+sed 's|^refs/heads/||' "$tmp/refs" >"$tmp/local"
 is_local() { grep -Fqx -- "$1" "$tmp/local"; }
 email=$(g config user.email)
 
 # The reflog texts of a commit that git creates. A fast-forward keeps the commit
 # of somebody else, and a branch can be called "(pick)".
 creates='^[^ ]+ [^ ]+ [^ ]+ (commit( \((initial|amend|merge|cherry-pick)\))?: |cherry-pick: |revert: |rebase( \(continue\))? \((pick|reword|squash|fixup|edit|continue)\): |pull .* \((pick|reword|squash|fixup|edit|continue)\): |(merge|pull) .*: Merge made by the '"'"')'
-log='%H %ct %gd %gs'
+created() { grep -E "$creates" | grep -Eiv 'fast-forward$'; }
+finishes='^[^ ]+ [^ ]+ [^ ]+ (rebase|pull) .*\(finish\): refs/heads/.* onto [0-9a-f]+$'
 {
-    while IFS=$US read -r _ _ path; do g -C "$path" reflog show --date=unix --format="$log" HEAD -- 2>/dev/null; done <"$tmp/checkouts"
-    while IFS= read -r b; do g reflog show --date=unix --format="$log" "refs/heads/$b" -- 2>/dev/null; done <"$tmp/local"
-} | grep -E "$creates" | grep -Eiv 'fast-forward$' |
+    while IFS=$US read -r _ _ path; do (cd "$path" 2>/dev/null && reflog HEAD); done <"$tmp/checkouts"
+    while IFS= read -r b; do reflog "refs/heads/$b"; done <"$tmp/local"
+} | created |
     awk '{ t = $3; sub(/^.*@\{/, "", t); sub(/\}$/, "", t) } t == $2 { print $1 }' | sort -u >"$tmp/made"
 
 # The heads of the pull requests that are not the user's own
 awk -v user="$user" -v prs="$tmp/prs" 'FILENAME == prs { split($0, f, "\037"); if (user != "" && f[3] == user && f[4] != "true") mine[f[1]] = 1; next }
     $2 ~ /^refs\/pull\// { split($2, a, "/"); if (!(a[3] in mine)) print $1 " " a[3] }' "$tmp/prs" "$tmp/ls.$remote" | sort >"$tmp/heads"
 
+# The commits of the branches that people with write access pushed
+pushed_heads() {
+    for r in $remotes; do
+        case $(slug "$r") in "${repo:-/}" | "$(lower "$user")"/*) ;; *) continue ;; esac
+        awk '$2 ~ /^refs\/heads\// { print $1 }' "$tmp/ls.$r"
+    done | sort -u | while read -r c; do ! has "$c" || echo "$c"; done
+}
+
+gap='git drops old entries of the reflog'
+# brings <revision> <revisions that need no proof>...: how many commits it has
+# that no earlier entry of the branch had
+brings() {
+    c1=$(id "$1") || { echo rev-parse >>"$tmp/broken"; return; }
+    shift; { echo "$c1"; sed 's/^/^/' "$tmp/before"; } | revs --stdin --count --not "$@"
+}
+
+# origin_doubts <local branch or ''> <remote head or ''> <revisions that need no proof>...
+# One line for each reason why the commits may be somebody else's
+origin_doubts() {
+    b=$1 other=$2; shift 2
+    : >"$tmp/tips"
+    if [ -n "$b" ]; then
+        id "refs/heads/$b" >"$tmp/tips" || echo rev-parse >>"$tmp/broken"
+        reflog "refs/heads/$b" >"$tmp/raw" || echo reflog >>"$tmp/broken"
+        ! grep -Evq '^[0-9a-f]+ [0-9]+ [^ ]+@\{[0-9]+\} ' "$tmp/raw" || echo reflog >>"$tmp/broken"
+        sed '1!G;h;$!d' "$tmp/raw" >"$tmp/log" # the oldest entry first
+        [ -s "$tmp/log" ] || [ "$(revs --count "refs/heads/$b" --not "$@")" = 0 ] || echo "the branch has no reflog, so nothing shows who made its commits"
+        : >"$tmp/before"
+        while read -r c line; do
+            printf '%s\n' "$c" >>"$tmp/tips"
+            if printf '%s %s\n' "$c" "$line" | created >/dev/null; then
+                # One new commit, on top of what was there
+                parent=$(facts %P -n 1 "$c"); parent=${parent%% *}
+                [ -z "$parent" ] || grep -Fqx "$parent" "$tmp/before" || [ "$(brings "$parent" "$@")" = 0 ] ||
+                    echo "nothing shows how commit $parent came to the branch: $gap"
+            elif new=$(brings "$c" "$@"); [ "$new" = 0 ]; then :
+            elif printf '%s %s\n' "$c" "$line" | grep -Eq "$finishes"; then
+                # A rebase copies what was there, so it brings no more than that
+                had=$(revs --stdin --count --not "$@" <"$tmp/before")
+                [ "${new:-1}" -le "${had:-0}" ] || echo "a rebase brought $new commits to the branch, which had $had"
+            elif [ -s "$tmp/before" ]; then echo "the branch was moved to $c, which was not on it"
+            else echo "the branch started at $c, which is not on the base"; fi
+            printf '%s\n' "$c" >>"$tmp/before"
+        done <"$tmp/log"
+        [ ! -s "$tmp/log" ] || [ "$(brings "refs/heads/$b" "$@")" = 0 ] || echo "nothing shows how the branch came to its commit: $gap"
+    fi
+    if [ -n "$other" ]; then
+        if has "$other"; then echo "$other" >>"$tmp/tips"; else echo "the remote's commit $other is not in this clone"; echo cat-file >>"$tmp/broken"; fi
+    fi
+    # Everything that the branch has, or ever had, was made here
+    sort -u "$tmp/tips" | revs --stdin --not "$@" >"$tmp/raw"
+    sort -u "$tmp/raw" >"$tmp/all"
+    comm -23 "$tmp/all" "$tmp/made" >"$tmp/foreign"
+    head -n 20 "$tmp/foreign" | sed 's/.*/commit & was not made in this clone/'
+    [ "$(grep -c . "$tmp/foreign")" -le 20 ] || echo "$(grep -c . "$tmp/foreign") commits in all were not made in this clone"
+}
+
 # doubts <local branch or ''> <remote head or ''> <base> <head of the user's own open PR or ''>
 # One line for each reason to ask. No line: it is the user's own work.
 doubts() {
     [ ! -s "$tmp/stop" ] || { echo "see the reason above"; return; }
-    b=$1 other=$2 own=$4
+    doubted=$1 theirs=$2 own=$4
     set -- "refs/remotes/$remote/$3"
     if [ -z "$(base_problem "$default")" ]; then set -- "$@" "refs/remotes/$remote/$default"; fi
     if [ -n "$own" ]; then
-        g log --format='%H %an %ae %cn %ce' "$own" --not "$@" | grep -F '[bot]' | sed 's/ .*//; s/.*/commit & in the pull request is from a bot/'
+        facts '%H %an %ae %cn %ce' "$own" --not "$@" | grep -F '[bot]' | sed 's/ .*//; s/.*/commit & in the pull request is from a bot/'
         set -- "$@" "$own"
     fi
-    : >"$tmp/tips"
-    if [ -n "$b" ]; then
-        id "refs/heads/$b" >"$tmp/tips"
-        # From the oldest entry on: only a commit or a rebase may bring commits
-        # that were not on the branch before
-        g reflog show --date=unix --format="$log" "refs/heads/$b" -- 2>/dev/null | sed '1!G;h;$!d' >"$tmp/log"
-        [ -s "$tmp/log" ] || [ -z "$(g rev-list -n 1 "refs/heads/$b" --not "$@")" ] || echo "the branch has no reflog, so nothing shows who made its commits"
-        : >"$tmp/before"
-        while read -r c line; do
-            printf '%s\n' "$c" >>"$tmp/tips"
-            if ! printf '%s %s\n' "$c" "$line" | grep -E "$creates" | grep -Eiqv 'fast-forward$'; then
-                case $line in
-                    *" rebase "*"(finish): "* | *" pull "*" (finish): "*) ;;
-                    *) [ -z "$({ echo "$c"; sed 's/^/^/' "$tmp/before"; } | g rev-list --stdin -n 1 --not "$@")" ] ||
-                        if [ -s "$tmp/before" ]; then echo "the branch was moved to $c, which was not on it"
-                        else echo "the branch started at $c, which is not on the base"; fi ;;
-                esac
-            fi
-            printf '%s\n' "$c" >>"$tmp/before"
-        done <"$tmp/log"
-        r=$(g config "branch.$b.remote"); m=$(g config "branch.$b.merge")
-        case $m in refs/pull/*) echo "the branch follows $m" ;; esac
+    origin_doubts "$doubted" "$theirs" "$@" >"$tmp/origin"
+    cat "$tmp/origin"
+    if [ -s "$tmp/origin" ] && [ -n "$({ cat "$tmp/all"; pushed_heads | sed 's/^/^/'; } | revs --stdin -n 1 --not "$@")" ]; then
+        echo "it has commits that are on no branch of the remotes: they may come from a pull request of a fork"
+        [ -z "$doubted" ] || awk -F '\037' -v b="$doubted" -v user="$user" '$3 != user && ($4 != "false" || $5 != "false") {
+            owner = $6; sub(/\/.*/, "", owner)
+            if (b == $7 || tolower(b) == owner "/" tolower($7)) print "it has the name of the branch of pull request " $1 ", which is not the user'"'"'s"
+        }' "$tmp/prs"
+    fi
+    join "$tmp/heads" "$tmp/all" | sed 's/\(.*\) \(.*\)/commit \1 is the head of pull request \2, which is not the user'"'"'s/'
+    if [ -n "$doubted" ]; then
+        r=$(asks config "branch.$doubted.remote"); m=$(asks config "branch.$doubted.merge")
+        case $m in *refs/pull/*) echo "the branch follows $m" ;; esac
         [ -z "$r" ] || [ "$r" = . ] || is_remote "$r" || echo "the branch follows $r, which is not one of the remotes"
     fi
-    if [ -n "$other" ]; then
-        if has "$other"; then echo "$other" >>"$tmp/tips"; else echo "the remote's commit $other is not in this clone"; fi
-    fi
-    # Everything that the branch has, or ever had, was made here
-    sort -u "$tmp/tips" | g rev-list --stdin --not "$@" | sort -u >"$tmp/all" || echo "git cannot list the commits"
-    comm -23 "$tmp/all" "$tmp/made" >"$tmp/foreign"
-    head -n 20 "$tmp/foreign" | sed 's/.*/commit & was not made in this clone/'
-    [ "$(grep -c . "$tmp/foreign")" -le 20 ] || echo "$(grep -c . "$tmp/foreign") commits in all were not made in this clone"
-    join "$tmp/heads" "$tmp/all" | sed 's/\(.*\) \(.*\)/commit \1 is the head of pull request \2, which is not the user'"'"'s/'
     # Another author or committer in what the branch has now
-    for t in ${b:+"refs/heads/$b"} ${other:+"$other"}; do
-        ! has "$t" || g log --format='%H%x1f%ae%x1f%ce' "$t" --not "$@"
+    grep -Fqx -- "${theirs:--}" "$tmp/tips" || theirs='' # the remote's commit is not here
+    for t in ${doubted:+"refs/heads/$doubted"} ${theirs:+"$theirs"}; do
+        facts '%H%x1f%ae%x1f%ce' "$t" --not "$@"
     done | sort -u | while IFS=$US read -r c a k; do
         for e in "$a" "$k"; do
             case $e in "$email" | "$user@users.noreply.github.com" | *"+$user@users.noreply.github.com") ;;
                 *) echo "commit $c has another author or committer"; break ;; esac
         done
     done
+    [ ! -s "$tmp/broken" ] || echo "git cannot list the commits"
 }
 
 # What agreeing cannot settle: the work is, or follows, somebody else's pull request
 others='^(the branch follows |commit [0-9a-f]+ is the head of pull request )'
+unknown="^(git cannot |see the reason |the remote's commit )"
 
 # reasons <yes|no>: print the reasons in $tmp/doubts, and what to do about them.
 # "yes" when the branch is as somebody pushed it to the user's own repository or
@@ -277,13 +340,13 @@ reasons() {
     else say "  next: ask"; fi
 }
 settle() { # after the user agreed, only what that cannot settle is left
-    [ "$agreed" = no ] || [ "$1" = no ] || { grep -E "$others" "$tmp/doubts" >"$tmp/left"; mv "$tmp/left" "$tmp/doubts"; }
+    [ "$agreed" = no ] || [ "$1" = no ] || { grep -E "$others|$unknown" "$tmp/doubts" >"$tmp/left"; mv "$tmp/left" "$tmp/doubts"; }
 }
 
 # ---------------------------------------------------------------- candidates
 
 # found <level> <value> <branch or PR>: the lowest level decides the result
-found() { printf '%s\037%s\037%s\n' "$1" "$2" "$3" >>"$tmp/found"; }
+found() { printf '%s\037%s\037%s\037%s\n' "$1" "$named" "$2" "$3" >>"$tmp/found"; }
 
 checkout_of() { # prints where a branch is checked out, and sets where and state
     where=none state=ready path=''
@@ -298,9 +361,13 @@ checkout_of() { # prints where a branch is checked out, and sets where and state
         esac
         case $state in ready | squash) ;; *) say "  reason: $state" ;; esac
     fi
-    [ -z "$1" ] || g reflog show --format='%gd %gs' refs/stash -- 2>/dev/null | while read -r s text; do
-        case $text in "WIP on $1: "* | "On $1: "*) say "  stash: $s" ;; esac
-    done
+    [ -z "$1" ] || reflog refs/stash | {
+        i=0
+        while read -r _ _ _ text; do
+            case $text in "WIP on $1: "* | "On $1: "*) say "  stash: stash@{$i}" ;; esac
+            i=$((i + 1))
+        done
+    }
 }
 
 # decide <level> <local branch or ''> <commit on the remote or ''> <label>: only for the user's own work
@@ -308,12 +375,13 @@ decide() {
     level=$1 b=$2 other=$3 label=$4 ahead=0 behind=0 dirty=0
     checkout_of "$b"
     if [ -n "$b" ] && [ -n "$other" ]; then
-        ahead=$(g rev-list --count "refs/heads/$b" --not "$other"); behind=$(g rev-list --count "$other" --not "refs/heads/$b")
+        ahead=$(revs --count "refs/heads/$b" --not "$other"); behind=$(revs --count "$other" --not "refs/heads/$b")
+        [ -n "$ahead" ] && [ -n "$behind" ] || { found "$level" unknown "$label"; return; }
         say "  ahead: $ahead"; say "  behind: $behind"
     fi
     case $state in ready | squash) ;; *) found "$level" busy "$label"; return ;; esac
     if [ -n "$path" ]; then
-        g -C "$path" status --porcelain --untracked-files=normal >"$tmp/changes" || { say "  reason: git status fails"; found "$level" unknown "$label"; return; }
+        g -C "$path" status --porcelain --untracked-files=normal --ignore-submodules=none >"$tmp/changes" 2>/dev/null || { say "  reason: git status fails"; found "$level" unknown "$label"; return; }
         dirty=$(grep -c . "$tmp/changes")
         [ "$dirty" -eq 0 ] || say "  changes: $dirty"
         head -n 40 "$tmp/changes" | lines change
@@ -337,7 +405,7 @@ pr_candidate() {
     [ "$head" = unknown ] || hr=$(remote_of "$head")
     [ -z "$hr" ] || lb=$(local_of "$hr" "$name")
     [ "$num" != "$pr" ] || named=yes
-    [ -z "$branch" ] || { [ "$lb" != "$branch" ] && [ "$name" != "$branch" ]; } || named=yes
+    [ -z "$branch" ] || { [ "$lb" != "$branch" ] && { [ "$name" != "$branch" ] || [ -z "$hr" ]; }; } || named=yes
     # Their branches are not looked at again on their own
     [ -z "$lb" ] || printf '%s\n' "$lb" >>"$tmp/seen"
     [ "$head" != "$repo" ] || printf '%s\n' "$name" >>"$tmp/seen"
@@ -365,7 +433,7 @@ pr_candidate() {
         own-pr) own_pr; return ;;
         teammate-pr) [ -n "$value" ] || { own_pr; return; } ;;
         merged-pr)
-            if [ -n "$lb" ] && has "$oid"; then g rev-list -n 20 "refs/heads/$lb" --not "$oid" "refs/remotes/$remote/$base" | lines beyond
+            if [ -n "$lb" ] && has "$oid"; then revs -n 20 "refs/heads/$lb" --not "$oid" "refs/remotes/$remote/$base" | lines beyond
             elif [ -n "$lb" ]; then say "  reason: the merged commit is not in this clone, so what lies beyond it is not known"; fi
             [ -z "$lb" ] || checkout_of "$lb" ;;
     esac
@@ -392,15 +460,16 @@ own_pr() {
     doubts "$lb" '' "$pbase" "$oid" >"$tmp/doubts"
     settle "$named"
     if [ -s "$tmp/doubts" ]; then reasons no; checkout_of "$lb"; found 1 ask-owner "$num"; return; fi
-    others=$(g log --format=%ae "$oid" --not "refs/remotes/$remote/$pbase" | grep -Fvxc -- "$email")
-    [ "$others" -eq 0 ] || say "  note: $others commits in the pull request have another author's email"
+    mixed=$(facts %ae "$oid" --not "refs/remotes/$remote/$pbase" | grep -Fvxc -- "$email")
+    [ "$mixed" -eq 0 ] || say "  note: $mixed commits in the pull request have another author's email"
     say "  push: $hr HEAD:refs/heads/$name"
     decide 1 "$lb" "$oid" "$num"
 }
 
 branch_candidate() { # a branch that is not the head of a pull request above
-    lb='' rh='' rr=''
+    lb='' rh='' rr='' named=no
     ! is_local "$1" || lb=$1
+    [ "$1" != "$branch" ] || named=yes
     for r in $remotes; do
         [ -n "$rh" ] || { rh=$(remote_head "$r" "$1"); rr=$r; }
     done
@@ -411,7 +480,7 @@ branch_candidate() { # a branch that is not the head of a pull request above
     pushed=no
     case $(slug "$rr") in "$repo" | "$(lower "$user")"/*)
         [ -z "$rh" ] || { [ -n "$lb" ] && [ "$(id "refs/heads/$1")" != "$rh" ]; } || pushed=yes ;; esac
-    if [ "$1" = "$branch" ]; then settle yes; else settle no; fi
+    settle "$named"
     [ "$read_prs" = yes ] || echo "gh cannot answer, so an open pull request may exist" >>"$tmp/doubts"
     if [ -s "$tmp/doubts" ]; then say "candidate: unproven-branch"; else say "candidate: own-branch"; fi
     [ -z "$lb" ] || say "  local: $(id "refs/heads/$1") $1"
@@ -419,7 +488,7 @@ branch_candidate() { # a branch that is not the head of a pull request above
     if [ -s "$tmp/doubts" ]; then
         reasons "$pushed"; checkout_of "$lb"
         if [ "$read_prs" = yes ]; then found 3 ask-owner "$1"; else found 3 unknown "$1"; fi
-    elif [ -n "$lb" ] && [ -z "$(g rev-list -n 1 "refs/heads/$1" --not "refs/remotes/$remote/$base")" ] && grep -Fqx "$(id "refs/heads/$1")" "$tmp/made"; then
+    elif [ -n "$lb" ] && [ "$(revs --count "refs/heads/$1" --not "refs/remotes/$remote/$base")" = 0 ] && grep -Fqx "$(id "refs/heads/$1")" "$tmp/made"; then
         say "  reason: every commit is already on $remote/$base"; checkout_of "$1"; found 6 merged "$1"
     else decide 2 "$lb" "$rh" "$1"; fi
 }
@@ -449,10 +518,13 @@ while IFS= read -r one; do grep -Fqx -- "$one" "$tmp/seen" || branch_candidate "
 
 # -------------------------------------------------------------------- result
 
-top=$(sort -n "$tmp/found" | head -n 1)
-level=${top%%"$US"*} rest=${top#*"$US"}
-if [ -s "$tmp/stop" ]; then say "result: unknown"
+# Work that the user named decides, when there is such work
+if grep -q "^[0-9]${US}yes$US" "$tmp/found"; then grep "^[0-9]${US}yes$US" "$tmp/found" >"$tmp/decide"; else cp "$tmp/found" "$tmp/decide"; fi
+top=$(sort -n "$tmp/decide" | head -n 1)
+level=${top%%"$US"*} rest=${top#*"$US"}; rest=${rest#*"$US"}
+[ ! -s "$tmp/broken" ] || say "reason: git cannot read all of the repository ($(sort -u "$tmp/broken" | tr '\n' ' '))"
+if [ -s "$tmp/stop" ] || [ -s "$tmp/broken" ]; then say "result: unknown"
 elif [ -z "$top" ] && [ "$state_of_issue" = CLOSED ]; then say "result: closed $issue"
 elif [ -z "$top" ]; then say "result: none"
-elif [ "$level" -le 2 ] && [ "$(grep -c "^$level$US" "$tmp/found")" -gt 1 ]; then say "result: ask-which"
+elif [ "$level" -le 2 ] && [ "$(grep -c "^$level$US" "$tmp/decide")" -gt 1 ]; then say "result: ask-which"
 else say "result: ${rest%%"$US"*} ${rest#*"$US"}"; fi

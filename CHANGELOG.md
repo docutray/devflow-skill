@@ -16,7 +16,8 @@ This project follows Semantic Versioning.
   remote-tracking refs. It goes on without a question only when git shows that the commits were made in your
   clone, or the pull request is yours. It asks before it continues a teammate's work, work made on another
   computer, or a checkout with uncommitted changes, and it does not continue the pull request of a stranger or a
-  bot. A run in which nobody can answer stops there and says why.
+  bot. It also asks when git no longer has the history that shows it, which can happen to your own branch after a
+  month, and it says when commits may come from a fork. A run in which nobody can answer stops there and says why.
 
 ### Changed
 - A test check that ran no tests is now a `warning` with that reason, in every tool and whatever its exit

@@ -554,15 +554,26 @@ done
 and uses no network and no model:
 
 ```bash
-bash tests/existing-work.test.sh              # every case, and then every rule taken out
+bash tests/existing-work.test.sh              # every case, and every rule taken out
+bash tests/existing-work.test.sh --quick      # the same without the failures_ cases, while you work on the script
 bash tests/existing-work.test.sh pr_by_hand   # one case, with the script's output
 ```
 
 The second part takes each rule out of a copy of the script and expects its case to fail. `WEAK` means that a case
 passes without its rule, so it proves nothing. Run it with other git versions too (`PATH=<folder>:$PATH`): the script reads
-texts that git writes in its reflogs, and they are not a documented format.
+texts that git writes in its reflogs, and they are not a documented format. The cases run in parallel, and the totals at
+the end count those that were listed, so one that did not run is an error. The `failures_` cases let each git command of
+the script fail in turn: none of them may hide a reason to ask.
 
-Two limits are accepted. The script cannot see them, and the user made these commits on purpose:
+Three limits are accepted. The first is the price of asking when the evidence is gone:
+
+- When `git gc` runs, which git also does by itself, it drops the reflog entries that are older than 90 days, and those
+  older than 30 days whose commit is no longer on the branch. After that the script asks about the user's own branches
+  too: one with a commit older than 90 days, or one that was rebased and has commits older than 30 days from before the
+  rebase. Git 2.56.1 drops every entry after 30 days, unless `gc.reflogExpire` is set. The script also asks when a
+  rebase split a commit in two, because then the branch has more commits than before.
+
+The script cannot see the other two, and the user made these commits on purpose:
 
 - After `git merge --squash` of somebody else's branch, the commit is the user's in every respect.
 - A commit that the user cherry-picked or rebased is a new commit of this clone. It is noticed only when its author's
