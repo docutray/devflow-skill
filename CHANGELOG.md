@@ -16,6 +16,9 @@ This project follows Semantic Versioning.
 - PR review no longer approves a pull request whose test check ran no tests, unless neither the pull request nor
   its base has any. One that deletes the tests stays blocked. Before, only pytest had such an exception, and
   other tools passed without a word.
+- The OpenSpec gate says when it had nothing to validate, because the repository has no main specs and no active
+  changes, and DevFlow reports that as a `warning` instead of a pass. The exit codes keep their meaning. Run setup
+  again to update the script that it copied into `.devflow/scripts/`.
 
 ## [2.7.2] - 2026-12-22
 

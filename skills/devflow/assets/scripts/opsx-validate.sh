@@ -19,7 +19,8 @@
 #   set, and otherwise is reported on stderr before the last case.
 #
 # Exit codes:
-#   0  validation passed
+#   0  validation passed, or there was nothing to validate: no main specs and no
+#      changes, which a note on stderr says
 #   1  validation failed
 #   2  broken configuration: openspec CLI missing, `openspec list` failing, or a
 #      DEVFLOW_OPENSPEC_CHANGE that names no active or archived change
@@ -83,4 +84,12 @@ fi
 # No change to target: check the main specs and every active change, so the
 # gate never passes without checking the branch's change.
 echo "opsx_validate: no active change named '${CHANGE:-<detached HEAD>}'; validating the main specs and every active change" >&2
-exec openspec validate --all --strict
+openspec validate --all --strict
+status=$?
+
+# With no main specs and no changes, the CLI validates nothing and exits 0.
+if [ "$status" -eq 0 ] && [ -z "$(printf '%s\n' "$ACTIVE" | names)" ] &&
+    openspec validate --all --strict --json 2>/dev/null | tr -d ' \t\r\n' | grep -Fq '"items":[]'; then
+    echo "opsx_validate: nothing was validated: there are no main specs and no active changes" >&2
+fi
+exit "$status"
