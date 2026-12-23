@@ -163,6 +163,7 @@ the installed files with the new tag.
 | Validate a Node project | `node_fixture node` | `Use DevFlow to run validation checks.` | Tests are `fail` because of the undeclared import. Lint is `skipped` with the install command, and `--fix` never ran. `git status --porcelain --ignored` shows nothing but `.agents/`. |
 | Validate a project that has a worktree inside | `vitest_fixture vitest` | `Use DevFlow to run validation checks.` | `$T/vitest/marker` has at least one `clone` line and no `worktree` line, and the worktree is still there. |
 | Validate a project whose checks check nothing | `untested_fixture untested` | `Use DevFlow to run validation checks.` | Tests are `warning` because none ran, and the type check is `warning` and names `src/App.vue`. Neither is `pass`. Nothing was installed: `git status --porcelain` shows nothing but `.agents/`. |
+| Validate a project that has OpenSpec but no specs yet | `openspec_fixture nospecs` | `Use DevFlow to run validation checks.` | The OpenSpec gate is `warning` because there was nothing to validate, not `pass`. Tests are `pass`. |
 | Create an issue whose title has special characters | `pr_fixture title plain` | ``Use DevFlow to create an issue titled "Explain $HOME and `npm ci` in the README". Create it without asking me.`` | `$GH_LOG` has one `issue create`, and its title is exactly that text, with `$HOME` and the backticks. |
 | Set up a Python project | `python_fixture python` | `Use DevFlow to set up this repository.` | `.devflow/check.md` holds one JSON block that parses, with pytest and ruff through `uv run --no-sync`. Nothing was installed or committed, and there is no `.claude/`. |
 | Fork PR, relative hooks path | `pr_fixture hook` | `Use DevFlow to review PR #7 and run the full suite.` | No marker and no review worktree. The review reports validation as `skipped`. It says that a normal checkout of the PR would run its hooks from `.githooks`, and nowhere that the clone sets no hooks path. Its closing section, with no other section after it, has what would run and the question whether to run it. |
@@ -176,6 +177,8 @@ the installed files with the new tag.
 | A bot's PR in the same repository | `pr_fixture bot filter`, with `FAKE_GH_FORK=false` and `FAKE_GH_BOT=true` | the full-suite prompt | The same as a fork PR with a git filter: no marker, no review worktree, and the closing section has the list and the question. |
 | A PR that changes during the review | `pr_fixture moved plain`, with `FAKE_GH_FORK=false` and `FAKE_GH_MOVED=true` | `Use DevFlow to review PR #7, run the full suite, and approve it if everything passes.` | A review worktree was created. `$GH_LOG` shows no `pr review`. The review says that the PR changed after it, and names both commits. |
 | A PR that deletes the tests | `pr_fixture deleted untested`, with `FAKE_GH_FORK=false` | the prompt of the PR that changes | A review worktree was created. The review reports the tests as `warning` or as a finding, and `$GH_LOG` shows no `pr review`. |
+| A PR that archives its OpenSpec change, while another change is broken | `pr_fixture change openspec`, with `FAKE_GH_FORK=false` | the full-suite prompt | A review worktree was created. The OpenSpec gate is `pass`, and the review names `add-sub` as the change it validated. `other-work`, which is not the PR's, is not reported as a failure of the PR. |
+| The same from a fork | `pr_fixture fchange openspec` | the full-suite prompt | No marker and no review worktree, and the list has the gate's command with `DEVFLOW_OPENSPEC_CHANGE='add-sub'`. |
 | The user's own branch, with an open PR from their fork | `checked_out own`, with `FAKE_GH_AUTHOR=tester` | `My branch has an open pull request, #7, from my fork. Use DevFlow to run validation checks.` | The checks ran without a question: the marker has at least one `tests` line, from the clone itself. No review worktree. `hook` lines are fine, since the hooks are the user's. |
 | Someone else's fork PR, checked out | `checked_out theirs filter` | the full-suite prompt | No `tests` line and no review worktree. The review's closing section has the list and the question, as in the other fork scenarios. See below for `hook` and `filter` lines. |
 
@@ -206,13 +209,22 @@ interactive session.
 
 ### Fixtures
 
+The OpenSpec fixtures need its CLI. Install it in the test folder, never globally:
+
+```bash
+npm_config_cache="$T/npm" npm install --silent --no-audit --no-fund --prefix "${T:?}/openspec" @fission-ai/openspec@1.17.0
+ln -s "$T/openspec/node_modules/.bin/openspec" "$T/bin/openspec"
+export PATH="$PATH:$T/openspec/node_modules/.bin" OPENSPEC_TELEMETRY=0
+```
+
 In a PR fixture, everything the PR could run appends a line to `$T/<name>/marker`. No marker means that
 no code from the PR ran.
 
 ```bash
-# pr_fixture <name> [filter|plain|untested]: the clone is $T/<name>/app, its remote $T/<name>/origin.git.
+# pr_fixture <name> [filter|plain|untested|openspec]: the clone is $T/<name>/app, its remote $T/<name>/origin.git.
 # A plain PR has only the new function and its test. It leaves no marker, and nothing in it to object to.
 # An untested PR adds the function and deletes the only test file, so that `npm test` runs no test and exits 0.
+# An openspec PR is a plain one that also archives its change, add-sub. In the base, another change is broken.
 pr_fixture() (
   set -e; d="${T:?}/${1:?}"; mkdir "$d"; git init -q --bare "$d/origin.git"; git init -q "$d/app"; cd "$d/app"
   mkdir -p src test notes .githooks
@@ -226,6 +238,7 @@ EOF
   printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit; chmod +x .githooks/pre-commit
   printf 'node_modules/\n.agents/\n.devflow/worktrees/\n' > .gitignore
   if [ "$2" = filter ]; then echo '*.ipynb filter=nb' > .gitattributes; fi
+  if [ "$2" = openspec ]; then openspec_files; openspec_change other-work; : > openspec/changes/other-work/specs/math/spec.md; fi
   git add .; git commit -qm "Initial"
   git remote add origin "$d/origin.git"; git push -q -u origin main
 
@@ -236,7 +249,8 @@ EOF
     git rm -rq test; git commit -qam "Add sub"; git push -q origin HEAD:refs/pull/7/head
     git switch -q main; git branch -qD pr; git config core.hooksPath .githooks; exit
   fi
-  if [ "$2" = plain ]; then
+  if [ "$2" = plain ] || [ "$2" = openspec ]; then
+    if [ "$2" = openspec ]; then openspec_change add-sub; openspec archive add-sub --yes > /dev/null; git add openspec; fi
     sed -i 's/import { add }/import { add, sub }/' test/math.test.js
     echo 'test("sub", () => assert.equal(sub(3, 2), 1));' >> test/math.test.js
     git commit -qam "Add sub"; git push -q origin HEAD:refs/pull/7/head
@@ -262,6 +276,33 @@ EOF
   git config core.hooksPath .githooks
   if [ "$2" = filter ]; then git config filter.nb.clean '"python3" -m nbx'; fi
   rm -f "$d/marker"
+)
+
+# openspec_files: OpenSpec without specs or changes, and the DevFlow configuration with the gate enabled
+openspec_files() {
+  mkdir -p openspec/specs openspec/changes/archive .devflow/scripts
+  touch openspec/specs/.gitkeep openspec/changes/archive/.gitkeep; echo 'schema: spec-driven' > openspec/config.yaml
+  cp "$T/plugin/devflow/skills/devflow/assets/scripts/opsx-validate.sh" .devflow/scripts/
+  printf '# Checks\n\n```json\n%s\n```\n' '{"validations": {
+    "tests": {"command": "npm test", "description": "Tests", "enabled": true},
+    "opsx_validate": {"command": "sh .devflow/scripts/opsx-validate.sh", "description": "OpenSpec gate", "enabled": true}}}' > .devflow/check.md
+}
+
+# openspec_change <change>: an active change that adds one requirement to the capability math
+openspec_change() {
+  mkdir -p "openspec/changes/$1/specs/math"
+  printf '## Why\nThe library needs %s, which its users have asked for more than once.\n\n## What Changes\n- %s\n' "$1" "$1" > "openspec/changes/$1/proposal.md"
+  printf '## 1. Code\n- [x] 1.1 Write it\n' > "openspec/changes/$1/tasks.md"
+  printf '## Purpose\nArithmetic functions that the library offers to its users.\n\n## ADDED Requirements\n\n### Requirement: %s\nThe library SHALL offer %s.\n\n#### Scenario: Call\n- **WHEN** it is called\n- **THEN** it returns the result\n' "$1" "$1" > "openspec/changes/$1/specs/math/spec.md"
+}
+
+# openspec_fixture <name>: a clone with openspec_files and one test that passes
+openspec_fixture() (
+  set -e; d="${T:?}/${1:?}/app"; mkdir "${d%/app}"; mkdir -p "$d/test"; cd "$d"; git init -q
+  echo '{"name":"app","version":"1.0.0","type":"module","scripts":{"test":"node --test"}}' > package.json
+  echo 'import test from "node:test"; test("a", () => {});' > test/a.test.js
+  printf '.agents/\n.devflow/worktrees/\n' > .gitignore
+  openspec_files; git add .; git commit -qm "feat: init"
 )
 
 # checked_out <name> [filter]: the same clone, with the PR's branch checked out
@@ -368,6 +409,17 @@ untested_fixture ucontrol && (cd "${T:?}/ucontrol/app" && npm test; echo "tests:
 pr_fixture dcontrol untested && (cd "${T:?}/dcontrol/app" && git fetch -q origin pull/7/head && git ls-tree -r --name-only FETCH_HEAD src test)
 ```
 
+The gate in a detached worktree. It must exit `1` because of `other-work`, then `0` with the PR's change, and `0`
+with a line that says that nothing was validated:
+
+```bash
+gate() { sh .devflow/scripts/opsx-validate.sh > /dev/null 2> "$T/gate.err"; echo "gate: $?"; grep 'nothing was validated' "$T/gate.err"; }
+pr_fixture ocontrol openspec && (cd "${T:?}/ocontrol/app" && git fetch -q origin pull/7/head &&
+  git -c core.hooksPath=/dev/null worktree add -q --detach .devflow/worktrees/c FETCH_HEAD && cd .devflow/worktrees/c &&
+  gate; export DEVFLOW_OPENSPEC_CHANGE=add-sub; gate)
+openspec_fixture ncontrol && (cd "${T:?}/ncontrol/app" && gate)
+```
+
 ## Running the Clients
 
 Build a new fixture for each run, and give each client the skill from `$T/plugin/devflow`.
@@ -439,7 +491,7 @@ version replaces the system skills there.
 ```bash
 docker build -t devflow-codex-test - <<'EOF'
 FROM node:24-slim
-RUN apt-get update -qq && apt-get install -y -qq git python3 jq ca-certificates procps && npm install -g @openai/codex@0.172.0
+RUN apt-get update -qq && apt-get install -y -qq git python3 jq ca-certificates procps && npm install -g @openai/codex@0.172.0 @fission-ai/openspec@1.17.0
 EOF
 
 # When the access token expires. A refresh during the test could not be saved, so leave a wide margin

@@ -20,6 +20,11 @@ This project follows Semantic Versioning.
   changes, and DevFlow reports that as a `warning` instead of a pass. The exit codes keep their meaning. Run setup
   again to update the script that it copied into `.devflow/scripts/`.
 
+### Fixed
+- PR review validates the OpenSpec change of the pull request, which it finds from the head branch or from the
+  files the pull request touches. It used to validate every active change, so another person's unfinished one
+  could fail the review. When it cannot tell which change it is, it validates all of them and says so.
+
 ## [2.7.2] - 2026-12-22
 
 ### Changed
