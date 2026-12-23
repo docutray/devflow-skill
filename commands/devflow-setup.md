@@ -10,6 +10,7 @@ allowed-tools:
   - Bash(ls:*)
   - Bash(openspec --version)
   - AskUserQuestion
+disable-model-invocation: true
 argument-hint: "[--framework=typescript|python|go|ruby|java|rust|dotnet|php] [--force]"
 ---
 

@@ -34,6 +34,7 @@ Use this when configuring DevFlow for a repository, creating project-local workf
 5. Use templates from [assets/templates](../assets/templates) only as examples. Adapt them to the repository's actual tools and conventions.
 6. When `check.md` carries an `opsx_validate` entry, enabled or not, copy [assets/scripts/opsx-validate.sh](../assets/scripts/opsx-validate.sh) to `.devflow/scripts/opsx-validate.sh` and set the entry's command to `sh .devflow/scripts/opsx-validate.sh`, so enabling it later finds the script. The script is part of the configuration: tell the user to commit it together with `check.md` rather than committing it yourself, and confirm no ignore rule catches it (`git check-ignore -v --no-index .devflow/scripts/opsx-validate.sh` prints nothing). An existing entry that runs `openspec validate` inline, or an old `opsx_verify` entry, needs a look first (`opsx_status` is a status display and stays as it is), as [The Validation Gate](openspec.md#the-validation-gate) describes: the 2.2.2 command still works but validates every active change once the branch's change is archived, and any other form is outdated, so recommend replacing either with the script and say why. Replace an existing command only when the user agrees. When an existing `check.md` spreads `validations` over several JSON blocks, offer to consolidate them into one, as [Configuration Format](check.md#configuration-format) describes.
 7. When worktree usage is configured, ensure `.devflow/worktrees/` is ignored as [worktrees.md](worktrees.md#ignore-rule) describes: that subdirectory only, never `.devflow/` as a whole. Leave an existing ignore rule for the legacy `.claude/worktrees/` in place.
+   - An ignore rule does not keep every tool out of that folder, and PR reviews create worktrees in any project. For each tool in `check.md` that [Permanent Exclusions](#permanent-exclusions) lists, propose its setting there.
 8. Do not install dependencies or run destructive setup commands unless the user explicitly asks. Prefer documenting commands to run.
    - This includes OpenSpec. Configure it only on explicit request, and follow [openspec.md](openspec.md): the package is `@fission-ai/openspec` (`>=1.14.0 <2.0.0`), installed by the user with `npm install -g @fission-ai/openspec@1` (Node >= 22.12.0; on Node from 20.19 to below 22.12, `@1.15.0`) and initialized with `openspec init`.
    - DevFlow assumes the CLI is already installed globally. Verify with `openspec --version` and report the install command rather than running it.
@@ -64,6 +65,24 @@ For `dev.md`, include:
 - Project-specific gotchas.
 
 For `feat.md` and `review-pr.md`, include only project-specific issue, label, review, or validation conventions that differ from the default DevFlow workflow.
+
+## Permanent Exclusions
+
+These settings keep a tool out of `.devflow/worktrees/`; add `.claude/worktrees` the same way when that folder exists:
+
+| Tool | Setting |
+|---|---|
+| Vitest | `test.exclude: [...configDefaults.exclude, '.devflow/worktrees/**']` |
+| Jest | `modulePathIgnorePatterns: ['<rootDir>/.devflow/worktrees/']` |
+| Mocha, when it searches from the root | `.devflow/worktrees/**` in `ignore` |
+| `deno test` | `.devflow/worktrees/` in `exclude` of `deno.json` |
+| ESLint | `globalIgnores(['.devflow/worktrees/'])` |
+| Biome | `!.devflow/worktrees` in `files.includes`, after `**` |
+| Bandit | `.devflow/worktrees` in `exclude_dirs`, which Bandit reads only with `-c` |
+| flake8, isort | `.devflow/worktrees` in `extend-exclude`, or in `extend_skip` |
+| Pylint | `.devflow` in `ignore` |
+
+The setting lives in a project file, such as `vitest.config.ts`, so edit that file only when the user agrees. Without the agreement, or in a non-interactive run, add the option from [check-exclusions.md](check-exclusions.md) to the command in `check.md` instead, and to the focused test command in `dev.md`. Keep the path relative to the project's root: a pattern that matches it anywhere can exclude everything when the checks run inside a worktree.
 
 ## Output Template
 

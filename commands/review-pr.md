@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(gh pr diff:*)
   - Bash(gh pr checks:*)
   - Bash(gh issue view:*)
+disable-model-invocation: true
 argument-hint: "<pr-number> [--fix-issues] [--run-full-suite] [--auto-approve] [--post] [--functional-tests] [--skip-functional]"
 ---
 

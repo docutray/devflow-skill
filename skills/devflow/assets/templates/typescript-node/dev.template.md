@@ -28,7 +28,7 @@ npm run <codegen or migration script>
 npm run dev
 
 # Focused tests while implementing: one file, one run
-npm exec --no -- vitest run <path/to/file.test.ts>
+npm exec --no -- vitest run <path/to/file.test.ts> --exclude '.devflow/worktrees/**'
 
 # One workspace of a monorepo
 npm run test --workspace=<name>

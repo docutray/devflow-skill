@@ -6,6 +6,39 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-22
+
+### Changed
+- **Claude Code will ask for more permissions when you do not type the command.** Claude no longer starts
+  a `/devflow:*` command by itself. When you ask in plain language, it loads the skill, which approves no
+  tools in advance, so tests, commits, and other shell commands ask as your settings say. Typing the
+  command, such as `/devflow:dev issue#123`, works as before and still approves the tools it lists.
+- A pull request that a bot opened, such as a dependency update, is reviewed like one from a fork: the
+  first pass only reads it and lists what would run, and nothing from it runs until you agree. With a `gh`
+  too old to say whether the author is a bot, this applies to every pull request.
+
+### Fixed
+- Checks in the main checkout no longer pick up the tests and files of the worktrees in
+  `.devflow/worktrees/`, which Vitest, Jest, `deno test`, ESLint, Biome, Bandit, and others search although
+  git ignores them. Setup offers to make the exclusion permanent in the tool's own configuration. A tool
+  that cannot be kept out is reported as `skipped`.
+- Checks no longer rewrite files because the project's configuration turns fixing on, as Ruff,
+  golangci-lint, and Standard Ruby allow. DevFlow also compares the files before and after the checks, and
+  reports what a check changed without reverting it.
+- Titles, labels, branch names, and file paths that contain `$`, backticks, or quotes reach git and GitHub
+  exactly as written.
+- Before removing a worktree, DevFlow looks for ignored files, such as an edited `.env`, and for commits
+  that are on no branch, both of which git deletes without a warning. When it finds any, it leaves the
+  worktree and names it. Dependencies and build output do not count. Commits that are only in the
+  worktree's history, such as those an amend replaced, do not keep it, but DevFlow names them, so that you
+  can restore one. It no longer drops the record of worktrees whose folder is missing unless you confirm
+  that the folder was deleted, because it may have been moved.
+- The review of a pull request from a fork, from a bot, or of unknown origin reads the clone's hooks folder
+  together with its name, and says so when a normal checkout of the pull request would run hooks that it adds
+  or changes. A report could claim that no hooks folder was set.
+- PR review approves only the commit it reviewed. When the pull request changed in the meantime, it says so
+  and does not approve.
+
 ## [2.7.1] - 2026-12-22
 
 ### Fixed

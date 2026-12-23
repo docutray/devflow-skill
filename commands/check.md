@@ -3,6 +3,7 @@ description: "Run DevFlow validation checks for tests, linting, type checking, b
 allowed-tools:
   - Bash
   - Read
+disable-model-invocation: true
 argument-hint: "[--fast] [--verbose]"
 ---
 

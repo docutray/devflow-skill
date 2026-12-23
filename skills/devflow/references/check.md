@@ -12,9 +12,23 @@ Use this when running DevFlow quality checks: tests, linting, type checking, bui
 Two rules hold for every check, configured or inferred:
 
 - **Never install.** Validation does not install project dependencies, tools, or toolchains; the workflow that prepares the checkout does, as [worktrees.md](worktrees.md#work-inside) describes for a new worktree. A build tool fetching what the project already pins is fine: a committed Gradle or Maven wrapper, Cargo, Go modules, NuGet restore, or pnpm switching to its `packageManager` version.
-- **Never fix.** Validation does not rewrite source files, so it uses no flag such as `--fix`, `--write`, `-w`, or `-a`.
+- **Never fix.** Validation does not rewrite source files, so it uses no flag such as `--fix`, `--write`, `-w`, or `-a`. A tool's own configuration can turn fixing on without any flag, so give the tools that allow it their opposite flag, in configured commands too: `ruff check --no-fix --no-fix-only`, `golangci-lint run --fix=false`, `standardrb --no-fix`. For RuboCop, look for `-a`, `-A`, or `--autocorrect` in `.rubocop` and `RUBOCOP_OPTS`: it has no opposite flag, so report the check as `skipped` when one is there.
 
 When a configured command or project script does either itself, such as a `lint` script containing `--fix`, run the underlying tool without that step or flag instead, and mention it in the report.
+
+Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. Keep both `-c` options, which keep git from running hooks. In a worktree, put the `cd` and the whole block in a subshell, `(cd '<worktree>' && …)`, together with any check that you run in the same script:
+
+```bash
+{
+  git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit status --short
+  git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit diff --no-ext-diff --no-textconv HEAD
+  git -c core.hooksPath=/dev/null -c safe.bareRepository=explicit ls-files -z --others --exclude-standard | xargs -0 cksum
+} > '<temporary file>'
+```
+
+When a check changed a file that was there before, report that check as `warning`, whatever its exit code, and name the files: a tool that fixes as it goes can exit `0` for code that did not pass. When checks ran in parallel and you cannot tell which one did it, say so. Mention new files in the notes. Never revert any of it, because the files may also hold the user's own work. `git status` alone is not enough: it prints the same line for a file that was already modified.
+
+Before the first check, a focused test included, look for worktrees inside the checkout as [Worktrees Inside the Checkout](#worktrees-inside-the-checkout) describes: some tools would run their code.
 
 1. Resolve the `check` configuration as described in [Configuration](../SKILL.md#configuration). When it exists, run its enabled validations as described in [Configuration Format](#configuration-format).
 2. If no config exists, infer checks from the repository as described in [Inferred Checks](#inferred-checks).
@@ -22,6 +36,16 @@ When a configured command or project script does either itself, such as a `lint`
 4. Include the OpenSpec validation gate only when `openspec/config.yaml` is present, and skip it when its configured entry is disabled. It validates the branch's change, only the main specs once that change is archived, or the main specs and every active change when the branch names none, and exits `2` for broken configuration rather than `1`; [The Validation Gate](openspec.md#the-validation-gate) defines how it picks its target and how to report each exit code.
 5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. One exception, for every check except the OpenSpec gate: when the output shows that a tool, or a dependency declared in the project's manifest or lockfile, is not installed, report `skipped` with the install command, whatever the exit code. A missing module that the project does not declare, or that is still missing after the install, is a `fail`. `126` and `127` then remain for a wrong command or a missing script. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
 6. If failures occur and the user requested implementation or autofix, fix only failures the current branch's changes caused, never another person's OpenSpec change or a spec the branch did not touch, and re-run the relevant checks. Stop after two fix attempts per check and report what still fails.
+
+## Worktrees Inside the Checkout
+
+DevFlow keeps worktrees, a PR's review worktree among them, inside the main checkout. Git ignores them, but several tools do not, and then run another branch's tests or report its files. From the root of the checkout being validated:
+
+```bash
+find .devflow/worktrees .claude/worktrees -mindepth 1 -maxdepth 1 -type d 2>/dev/null
+```
+
+When it prints nothing, there is nothing to exclude. Otherwise read [check-exclusions.md](check-exclusions.md) before the first check, and keep every check, configured or inferred, out of the folders it names. When a tool cannot be kept out, do not run it: report the check as `skipped`, name the worktrees, and say that a permanent setting or removing them solves it. Do not remove them yourself for this.
 
 ## Inferred Checks
 
@@ -46,14 +70,14 @@ When a rule needs an environment or tool that is missing, report the check as `s
   - `[tool.hatch.envs]` -> `<path>/bin/python -m <tool>`, where `<path>` is an existing directory printed by `hatch env find <env>`. `hatch run` creates the environment and installs changed dependencies.
   - None of the above -> the first of these that has the tool: `.venv/bin/python -m <tool>`, `venv/bin/python -m <tool>`, or `<tool>` itself when it is on `PATH`, which covers an active conda or Pipenv environment and CI images.
 - **Tests**: `pytest`. Exit `5` means no tests were collected: report `warning`.
-- **Lint and format**: `ruff check .` and `ruff format --check .` when ruff is configured. Keep flake8, `black --check`, or `isort --check` when those are what the project configures. **Types**: the configured checker, such as `mypy`.
+- **Lint and format**: `ruff check --no-fix --no-fix-only .` and `ruff format --check .` when ruff is configured. Keep flake8, `black --check`, or `isort --check` when those are what the project configures. **Types**: the configured checker, such as `mypy`.
 
 ### Go
 
 - `go build ./...`, `go test ./...`, and `go vet ./...`. Keep vet as its own check: `go test` runs only a high-confidence subset of the vet checks. With a `go.work`, run them once in each listed module. `go build` writes an executable when it compiles a single main package: keep that file out of commits.
 - Set `GOTOOLCHAIN=local` for every go command, so a newer `go` line in `go.mod` cannot download a toolchain. When go then refuses to run, report `skipped` with the version it needs.
 - `gofmt -l` over the tracked `.go` files. It exits `0` either way, so any output is a failure.
-- `golangci-lint run` when a `.golangci.{yml,yaml,toml,json}` file exists and the binary is present. When the configuration and binary disagree on v1 or v2, report it. Never run `golangci-lint migrate`, which rewrites the configuration.
+- `golangci-lint run --fix=false` when a `.golangci.{yml,yaml,toml,json}` file exists and the binary is present. When the configuration and binary disagree on v1 or v2, report it. Never run `golangci-lint migrate`, which rewrites the configuration.
 
 ### Rust
 
@@ -64,7 +88,7 @@ When a rule needs an environment or tool that is missing, report the check as `s
 ### Ruby
 
 - Prefix every command with `bundle exec` when a `Gemfile` is present, so the gems in `Gemfile.lock` are the ones that run. Run `bundle check` first and report `skipped` when gems are missing, since `bundle exec` can install them when Bundler's `auto_install` is set.
-- Tests: `bundle exec rspec` when RSpec is configured, `bin/rails test` for a Rails app with `test/`, or `bundle exec rake test` for Rake-driven Minitest. Lint: `bundle exec standardrb` when `.standard.yml` exists, otherwise the configured linter, such as `bundle exec rubocop`, when one is set up.
+- Tests: `bundle exec rspec` when RSpec is configured, `bin/rails test` for a Rails app with `test/`, or `bundle exec rake test` for Rake-driven Minitest. Lint: `bundle exec standardrb --no-fix` when `.standard.yml` exists, otherwise the configured linter, such as `bundle exec rubocop`, when one is set up.
 - No `Gemfile` -> invoke `rspec`, `rake`, or `ruby -Itest` directly.
 
 ### JVM

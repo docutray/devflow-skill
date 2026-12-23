@@ -13,7 +13,7 @@ Example `.devflow/check.md` for a uv project that uses ruff and mypy. Replace ea
       "enabled": true
     },
     "lint": {
-      "command": "uv run --no-sync ruff check .",
+      "command": "uv run --no-sync ruff check --no-fix --no-fix-only .",
       "description": "Ruff lint",
       "enabled": true
     },
@@ -38,6 +38,16 @@ Example `.devflow/check.md` for a uv project that uses ruff and mypy. Replace ea
 - Poetry: `poetry run pytest`
 - PDM: `pdm run pytest`
 - venv and pip: `.venv/bin/python -m pytest`, or `venv/bin/python` when that is the directory the project uses
+
+## Ruff
+
+Keep `--no-fix --no-fix-only`: with `fix = true` or `fix-only = true` in the project's Ruff settings, `ruff check` rewrites the files and can still exit `0`.
+
+## Worktrees
+
+DevFlow keeps its worktrees in `.devflow/worktrees/`. pytest, Ruff, Black, and mypy skip that folder by default; bandit, flake8, isort, and Pylint need an exclusion. Keep the one in the `security` entry below, and add `--extend-exclude .devflow/worktrees` to flake8, `--extend-skip .devflow/worktrees` to isort, or `--ignore=.devflow` to Pylint.
+
+## Shell
 
 Do not activate the environment with `source`: check commands may run under a POSIX `sh` such as dash, which has no `source`.
 
@@ -71,7 +81,7 @@ Merge the entries the project needs into the block above:
       "skip_on_fast": true
     },
     "security": {
-      "command": "uv run --no-sync bandit -r . -ll -x ./.venv",
+      "command": "uv run --no-sync bandit -r . -ll -x ./.venv,./.devflow/worktrees,./.claude/worktrees",
       "description": "Security vulnerability scan",
       "enabled": false,
       "skip_on_fast": true

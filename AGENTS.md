@@ -12,7 +12,7 @@ This is a **portable Agent Skill repository** maintained by the Docutray organiz
 
 | Skill | Version | Description | Category |
 |--------|---------|-------------|----------|
-| `devflow` | 2.7.1 | Complete agile development workflow with GitHub integration | development |
+| `devflow` | 2.7.2 | Complete agile development workflow with GitHub integration | development |
 
 ## Repository Structure
 
@@ -137,6 +137,7 @@ allowed-tools:
   - Read
   - Bash(git status:*)
   - WebSearch
+disable-model-invocation: true
 argument-hint: "<arg1> [--flag]"
 ---
 
@@ -152,7 +153,7 @@ argument-hint: "<arg1> [--flag]"
 - `@file` - Reference file content
 - `${CLAUDE_PLUGIN_ROOT}` - Plugin installation directory
 
-Keep command bodies as thin wrappers that read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md` and the relevant reference file. Claude Code exposes these as `/devflow:<command-file-name>`, for example `commands/dev.md` becomes `/devflow:dev`.
+Keep command bodies as thin wrappers that read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md` and the relevant reference file. Claude Code exposes these as `/devflow:<command-file-name>`, for example `commands/dev.md` becomes `/devflow:dev`. Every wrapper sets `disable-model-invocation: true`: its `allowed-tools` apply however it starts, so only the user may start it, by typing the command. In plain language, Claude Code loads the skill, which approves nothing in advance.
 
 ### Skills
 
@@ -174,6 +175,8 @@ Skills auto-activate when user queries match trigger terms in the description. T
 - Use ATX-style headers (`#` not `===`)
 - Line length: ~100 characters for readability
 - Use code blocks with language specifiers
+- In the references, put placeholders for titles, labels, branch names, and repository paths in single
+  quotes; see core principle 10 in `SKILL.md`
 
 ### JSON Files
 - 4-space indentation
@@ -293,7 +296,7 @@ claude plugin update devflow@docutray-skills
 ### Adding a Slash Command
 
 1. Create file: `commands/command-name.md`
-2. Add YAML frontmatter with `description`, a scoped `allowed-tools` pre-approval list, and a single-string `argument-hint`
+2. Add YAML frontmatter with `description`, a scoped `allowed-tools` pre-approval list, a single-string `argument-hint`, and `disable-model-invocation: true`
 3. Delegate command behavior to `skills/devflow/SKILL.md` and a reference file
 4. Update versions and changelog
 

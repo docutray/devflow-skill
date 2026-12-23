@@ -7,6 +7,7 @@ allowed-tools:
   - Bash(git status:*)
   - WebSearch
   - WebFetch
+disable-model-invocation: true
 argument-hint: "<topic> [--depth=shallow|medium|deep] [--output=summary|detailed|report]"
 ---
 
