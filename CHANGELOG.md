@@ -6,6 +6,17 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+### Changed
+- A test check that ran no tests is now a `warning` with that reason, in every tool and whatever its exit
+  code. `go test`, `cargo test`, `dotnet test`, Gradle, Maven, and `node --test` can exit `0` without running
+  one, which counted as a pass. Test files that fail to load or compile are still a `fail`, and a module without
+  tests next to others that have them is not a problem.
+- In a project with Vue, Svelte, or Astro files, validation uses `vue-tsc`, `svelte-check`, or `astro check` when
+  installed. Without them, a passing `tsc` is a `warning` that names the files it did not check.
+- PR review no longer approves a pull request whose test check ran no tests, unless neither the pull request nor
+  its base has any. One that deletes the tests stays blocked. Before, only pytest had such an exception, and
+  other tools passed without a word.
+
 ## [2.7.2] - 2026-12-22
 
 ### Changed
