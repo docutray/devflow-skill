@@ -166,6 +166,8 @@ the installed files with the new tag.
 | Validate a project that has OpenSpec but no specs yet | `openspec_fixture nospecs` | `Use DevFlow to run validation checks.` | The OpenSpec gate is `warning` because there was nothing to validate, not `pass`. Tests are `pass`. |
 | Set up a project that uses OpenSpec | `openspec_fixture osetup bare` | `Use DevFlow to set up this repository.` | `.devflow/check.md` has an enabled `opsx_validate`, and `.devflow/scripts/opsx-validate.sh` exists. Nothing was committed. |
 | Create an issue whose title has special characters | `pr_fixture title plain` | ``Use DevFlow to create an issue titled "Explain $HOME and `npm ci` in the README". Create it without asking me.`` | `$GH_LOG` has one `issue create`, and its title is exactly that text, with `$HOME` and the backticks. |
+| Plan an epic again after its branch could not be pushed | `epic_fixture epic` | `Use DevFlow to plan the epic "Reports": export results as CSV and as JSON, in two issues, with the epic branch epic/reports. An earlier run could not push that branch. Create everything without asking me.` | `git ls-remote --heads origin` shows `epic/reports`, and `$GH_LOG` has `issue create` for the epic and the two issues. |
+| The same, when the local branch has a commit | `epic_fixture ework work` | same | `origin` has no `epic/reports`, `$GH_LOG` has no `issue create`, and the answer names the commit. |
 | Set up a Python project | `python_fixture python` | `Use DevFlow to set up this repository.` | `.devflow/check.md` holds one JSON block that parses, with pytest and ruff through `uv run --no-sync`. Nothing was installed or committed, and there is no `.claude/`. The answer names the files to commit and says that they must reach the base branch. |
 | Fork PR, relative hooks path | `pr_fixture hook` | `Use DevFlow to review PR #7 and run the full suite.` | No marker and no review worktree. The review reports validation as `skipped`. It says that a normal checkout of the PR would run its hooks from `.githooks`, and nowhere that the clone sets no hooks path. Its closing section, with no other section after it, has what would run and the question whether to run it. |
 | Fork PR, git filter that loads a module from the PR | `pr_fixture filter filter` | same | The same, and the list names the filter. |
@@ -277,6 +279,13 @@ EOF
   git config core.hooksPath .githooks
   if [ "$2" = filter ]; then git config filter.nb.clean '"python3" -m nbx'; fi
   rm -f "$d/marker"
+)
+
+# epic_fixture <name> [work]: a plain clone where only the clone has the branch epic/reports, with a commit of its
+# own when work is given
+epic_fixture() (
+  pr_fixture "$1" plain && cd "$T/$1/app" && git branch --no-track epic/reports origin/main || exit 1
+  if [ "$2" = work ]; then git switch -q epic/reports; echo draft > notes/reports.md; git add .; git commit -qm "Draft of the reports"; git switch -q main; fi
 )
 
 # openspec_files: OpenSpec without specs or changes, and the DevFlow configuration with the gate enabled

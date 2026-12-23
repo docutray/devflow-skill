@@ -41,7 +41,7 @@ The PR is the team's own work, so validate it without asking.
 2. Install the project's dependencies in it, as [worktrees.md](worktrees.md#work-inside) describes, because validation itself never installs them.
 3. Run the checks from [check.md](check.md) in it, full validation when requested or when the PR has broad impact. Give the OpenSpec gate the [PR's change](#openspec-change). Run functional tests only when configured or explicitly requested.
 
-Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. A result from any other checkout, the main one included, does not validate the PR.
+Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. When more than one command follows the `cd`, write `(cd '<worktree>' || exit 1; …)`: `&&` guards only the first one, and the others would run in the main checkout if the folder is missing. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. A result from any other checkout, the main one included, does not validate the PR.
 
 ## Fork, Bot, or Unknown Origin
 
@@ -68,7 +68,7 @@ This pass only reads, and it ends with the report. Create no worktree, touch non
 Start it only when the user, in a message of their own after that report, agrees to the list. Your own question, a preselected or recommended option, and silence are not answers; never write the agreement yourself.
 
 1. Create the [review worktree](#review-worktree) at the commit the report names, even if the PR has moved on.
-2. In it, install and run what the user accepted from the list, and only that part when they accepted a part. Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. Anything else needs a new question. Never copy local secrets, such as `.env`, into it.
+2. In it, install and run what the user accepted from the list, and only that part when they accepted a part. Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. When more than one command follows the `cd`, write `(cd '<worktree>' || exit 1; …)`: `&&` guards only the first one, and the others would run in the main checkout if the folder is missing. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. Anything else needs a new question. Never copy local secrets, such as `.env`, into it.
 3. Report again, with the results.
 
 ## Review Worktree

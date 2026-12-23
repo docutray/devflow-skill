@@ -27,6 +27,10 @@ This project follows Semantic Versioning.
 - Setup ends by naming the files to commit, and says that they must reach the base branch before the other
   workflows can use them in a worktree. Until then, development in a worktree reads the configuration from the
   main checkout and says so, instead of working without it.
+- Setup enables the OpenSpec gate in a new `check.md` when the repository uses OpenSpec.
+- Planning an epic again after its branch could not be pushed reuses the local branch, when it holds no commits
+  of its own. Otherwise it stops and names them.
+- When the folder of a worktree is missing, the commands meant for it no longer run in the main checkout.
 
 ## [2.7.2] - 2026-12-22
 
