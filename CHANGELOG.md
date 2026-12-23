@@ -6,6 +6,18 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+- The development workflow continues work that exists already instead of starting it again: an implementation
+  that was interrupted, or your pull request after a review. Ask for the issue as before, or name the pull
+  request or the branch, as in "address the review of my pull request #45" or `/devflow:dev pr#45`. It works on
+  the same branch, addresses the open review comments, and pushes to the same pull request, without a force
+  push. It does not answer the comments or ask for a new review by itself.
+- Before it creates a branch, the workflow looks for that work with a script that changes nothing but the
+  remote-tracking refs. It goes on without a question only when git shows that the commits were made in your
+  clone, or the pull request is yours. It asks before it continues a teammate's work, work made on another
+  computer, or a checkout with uncommitted changes, and it does not continue the pull request of a stranger or a
+  bot. A run in which nobody can answer stops there and says why.
+
 ### Changed
 - A test check that ran no tests is now a `warning` with that reason, in every tool and whatever its exit
   code. `go test`, `cargo test`, `dotnet test`, Gradle, Maven, and `node --test` can exit `0` without running
@@ -30,8 +42,8 @@ This project follows Semantic Versioning.
   pull request touches no change, the name of its branch decides, and when that names none either, the review
   validates all of them and says so.
 - PR review always reads the base from the remote's copy of it.
-- PR review compares the requirements of a change that the pull request archives with the main specs, because the OpenSpec CLI does
-  not notice when a change was archived without updating them.
+- PR review compares the requirements of a change that the pull request archives with the main specs, because
+  the OpenSpec CLI does not notice when a change was archived without updating them.
 - Setup ends by naming the files to commit, and says that they must reach the base branch before the other
   workflows can use them in a worktree. Until then, development in a worktree reads the configuration from the
   main checkout and says so, instead of working without it.

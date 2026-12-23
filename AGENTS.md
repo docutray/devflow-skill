@@ -26,8 +26,9 @@ devflow-skill/
 │       ├── references/
 │       └── assets/
 │           ├── templates/        # .devflow/ config examples
-│           └── scripts/          # helpers setup copies into consumer repos
+│           └── scripts/          # helpers that setup copies or DevFlow runs
 ├── commands/                     # Claude Code slash command wrappers
+├── tests/                        # Tests of the scripts, with real git and a fake gh
 ├── README.md                     # Skill and marketplace documentation
 ├── CLAUDE.md                     # Claude Code guidance
 ├── CHANGELOG.md                  # Version history
@@ -45,7 +46,7 @@ devflow-skill/
 - **Type**: Agent Skill with Claude Code command wrappers
 - **Format**: `SKILL.md` with YAML frontmatter plus Markdown references. Keep `SKILL.md` concise and put detailed workflows and procedures in `skills/devflow/references/`, linked one level deep from `SKILL.md`; `assets/` holds templates and scripts, never procedures.
 - **Templates**: Framework-specific configuration examples under `skills/devflow/assets/templates/`
-- **Scripts**: POSIX `sh` helpers under `skills/devflow/assets/scripts/`, such as the OpenSpec gate `opsx-validate.sh`. Setup copies them into the consumer repository's `.devflow/scripts/`, since a check command cannot know where the skill is installed. Test them under `dash`.
+- **Scripts**: POSIX `sh` helpers under `skills/devflow/assets/scripts/`, tested under `dash`. Setup copies the OpenSpec gate `opsx-validate.sh` into the consumer repository's `.devflow/scripts/`, since a check command cannot know where the skill is installed. The development workflow runs `existing-work.sh` from the skill's own folder, never from the checkout, which may hold somebody's pull request; run `bash tests/existing-work.test.sh` after every change to it.
 - **Dependencies**: GitHub CLI (`gh`), project-specific tools
 
 ## Build and Development Commands
@@ -195,6 +196,7 @@ claude plugin validate --strict .
 uvx --from skills-ref agentskills validate ./skills/devflow
 uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py ./skills/devflow
 ( command -v dash >/dev/null || { echo "dash is required"; exit 1; }; rc=0; for f in skills/devflow/assets/scripts/*.sh; do dash -n "$f" || { echo "not POSIX sh: $f"; rc=1; }; done; exit $rc )   # helper scripts must parse as POSIX sh
+bash tests/existing-work.test.sh | grep -v '^ok'   # must print 0 failed and 0 weak; needs jq and dash
 # Version drift: all four lines must show the same version
 grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```

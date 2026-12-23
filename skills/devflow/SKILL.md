@@ -1,6 +1,6 @@
 ---
 name: devflow
-description: GitHub development workflow for planning, implementing, validating, and reviewing code changes. Plans a feature or bug as a GitHub issue, implements an issue and opens a pull request, runs a repository's validation checks before a PR, reviews a pull request, plans an epic as phased issues, researches a technical decision before planning a feature, and sets up DevFlow configuration for a repository. Use when the user asks for one of these in a GitHub repository or mentions DevFlow.
+description: GitHub development workflow for planning, implementing, validating, and reviewing code changes. Plans a feature or bug as a GitHub issue, implements an issue and opens a pull request, continues that work after an interruption or a review, runs a repository's validation checks before a PR, reviews a pull request, plans an epic as phased issues, researches a technical decision before planning a feature, and sets up DevFlow configuration for a repository. Use when the user asks for one of these in a GitHub repository or mentions DevFlow.
 license: MIT
 metadata:
   author: docutray
@@ -19,7 +19,8 @@ The reference files are the workflows; this list is only an index. Read the matc
 
 - **Setup/configuration**: read [references/setup.md](references/setup.md) when the user asks to configure DevFlow for a repository, create project-local workflow configuration, or adapt templates.
 - **Feature planning**: read [references/feat.md](references/feat.md) when the user asks to create a feature spec, bug spec, or GitHub issue.
-- **Implementation**: read [references/dev.md](references/dev.md) when the user asks to implement a GitHub issue or open a development branch for one, or to open a PR for work already committed on the current branch, which needs no issue.
+- **Implementation**: read [references/dev.md](references/dev.md) when the user asks to implement a GitHub issue or open a development branch for one, to continue such work or address the review of their pull request, or to open a PR for work already committed on the current branch, which needs no issue.
+- **Continuing existing work**: read [references/continue.md](references/continue.md) when the implementation workflow sends you there.
 - **Validation**: read [references/check.md](references/check.md) when the user asks to run tests, lint, type checks, build checks, or quality gates.
 - **Validation with worktrees inside the checkout**: read [references/check-exclusions.md](references/check-exclusions.md) only when the validation or setup workflow sends you there.
 - **PR review**: read [references/review-pr.md](references/review-pr.md) when the user asks to review a pull request, validate a PR branch, or approve/request changes.
@@ -78,7 +79,7 @@ Never create a new file in the legacy location. When a repository already keeps 
 
 `.devflow/` holds both committed configuration, including any helper scripts setup copies into `.devflow/scripts/`, and ignored scratch space, so scope the ignore rule precisely. Ignore `.devflow/worktrees/`, never `.devflow/` as a whole, which would drop the project's configuration from version control.
 
-Reusable templates live in [assets/templates](assets/templates), and helper scripts in [assets/scripts](assets/scripts). Load them only when configuring or adapting DevFlow for a repository.
+Reusable templates live in [assets/templates](assets/templates), and helper scripts in [assets/scripts](assets/scripts). Load them only when configuring or adapting DevFlow for a repository, except `existing-work.sh`, which the implementation workflow runs from there.
 
 ## Gotchas
 
