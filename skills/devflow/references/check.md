@@ -39,24 +39,25 @@ Before the first check, a focused test included, look for worktrees inside the c
 
 ## No Tests Ran
 
-A test check passes only when its output shows that a test ran. When none did, report `warning` with that reason in the notes, whatever the exit code: some tools exit `0`, and others `1`, `4`, `5`, or `8`. A skipped test did not run. Two cases are different:
+When the output shows that no test ran, report the test check as `warning` with that reason in the notes, whatever the exit code: some tools exit `0`, and others `1`, `4`, `5`, or `8`. A skipped test did not run. Three cases are different:
 
 - Test files that cannot be loaded or compiled are a `fail`, although the tool then counts no tests either.
+- A tool or script that does not count its tests, such as `node test.js`, shows nothing either way. Its exit code decides, and a `pass` carries the note that the output does not say how many tests ran.
 - Modules without tests are normal next to modules that have them. One test that ran in any module is enough.
 
 | Tool | No test ran when |
 |---|---|
 | `go test` | every `ok` line ends in `[no tests to run]`, or there is no `ok` line, only `[no test files]` |
-| `cargo test` | every `test result:` line says `0 passed; 0 failed`; nextest prints `0 tests run` |
+| `cargo test` | every `test result:` line says `0 passed; 0 failed`; nextest prints `0 tests run`. A target with `harness = false` prints no such line: it does not count its tests |
 | `dotnet test` | no summary has a passed or failed test; without a test project it prints nothing about tests |
 | Gradle | every test task says `NO-SOURCE` or `SKIPPED`, the build fails because a task "did not discover any tests", or no `build/test-results/*/TEST-*.xml` has a test that was not skipped. Older versions print nothing about it. `UP-TO-DATE` and `FROM-CACHE` tasks ran before, and count |
-| Maven | no `Tests run:` line has more tests than its `Skipped:`; when no class name fits its pattern, it prints no such line |
+| Maven | no `Tests run:` line has more tests than its `Skipped:`; without such a line, as with `-q`, no `TEST-*.xml` that this run wrote in `target/surefire-reports/` has a test that was not skipped |
 | Vitest, Jest, Mocha, AVA, Playwright | it says that it found no tests or no test files, or the summary has no passed or failed test, as in `0 passing` |
 | `node --test` | the summary says `tests 0`, or all of them were skipped; it counts a file that defines no test as one passed test, with the file's path as its name |
 | npm's default `test` script | `Error: no test specified` |
 | `pytest` | exit `5`, or every test was skipped |
 
-For any other tool, look for the number of tests in its output in the same way.
+For any other tool that counts its tests, look for the number in its output in the same way.
 
 ## Worktrees Inside the Checkout
 

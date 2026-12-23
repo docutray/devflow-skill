@@ -123,19 +123,21 @@ The PR's author chose these names, so use one only when it has nothing but lower
 
 Project configuration cannot relax these:
 
-- Approve on GitHub only when the user asked for approval, there are no blocking findings, and every validation that applies to this review, configured or inferred, ran and passed. A `warning` is not a pass, so it blocks approval too, with the two exceptions in [Nothing To Check](#nothing-to-check). A validation that was held back, declined, or denied blocks approval; report it instead. A check the project does not have, a disabled entry, one `fast` skips by design, or one the user explicitly asked to skip does not.
+- Approve on GitHub only when the user asked for approval, there are no blocking findings, and every validation that applies to this review, configured or inferred, ran and passed. A `warning` is not a pass, so it blocks approval too, with the exceptions in [Nothing To Check](#nothing-to-check). A validation that was held back, declined, or denied blocks approval; report it instead. A check the project does not have, a disabled entry, one `fast` skips by design, or one the user explicitly asked to skip does not.
 - Right before approving, even when the user asks for it in a later message, read the PR's head again with `gh pr view <number> --json headRefOid -q .headRefOid`: an approval goes to whatever commit the PR has at that moment. Approve only when it prints the reviewed commit. When it prints another one, or nothing, do not approve; say that the PR changed after the review, name both commits, and offer to review the new one.
 - Post a review or comment (`gh pr review`, `gh pr comment`) only when the user asked for it; a request for approval is a request to post that approval. Otherwise present the findings in your response.
 - Never merge. The review ends with a recommendation; merging is the user's decision.
 
 ### Nothing To Check
 
-Two warnings do not block approval, and only when neither the PR nor its base has anything to check. Look in the base as well, because the PR may have deleted it:
+Two warnings do not block approval when neither the PR nor its base has anything to check. Run each command twice, with `<commit>` and with `origin/<base>` as `<ref>`: the PR may have deleted what the base has, or added something that the check did not find.
 
-- A test check that [ran no tests](check.md#no-tests-ran): `git ls-tree -r --name-only 'origin/<base>'` shows no test file and, for Rust, which keeps tests inside source files, `git grep -lE '#\[(.*::)?test\b' 'origin/<base>'` prints nothing.
-- An OpenSpec gate that says that nothing was validated: `git ls-tree -r --name-only 'origin/<base>' openspec/specs/ openspec/changes/` shows no `spec.md` in `openspec/specs/` and no file in a change's folder. Files directly in those two folders, such as `.gitkeep`, and archived changes do not count.
+- A test check that [ran no tests](check.md#no-tests-ran): `git ls-tree -r --name-only '<ref>'` shows no test file and, for Rust, which keeps tests inside source files, `git grep -lE '#\[(.*::)?test\b' '<ref>'` prints nothing.
+- An OpenSpec gate that says that nothing was validated: `git ls-tree -r --name-only '<ref>' openspec/specs/ openspec/changes/` shows no `spec.md` in `openspec/specs/` and no file in a change's folder. Files directly in those two folders, such as `.gitkeep`, and archived changes do not count.
 
-When the base has something and the PR leaves none, or when you cannot tell, the warning blocks.
+When either one has something, or when you cannot tell, the warning blocks.
+
+A third one does not block when the PR leaves the files alone that were not checked: a type check that [skips Vue, Svelte, or Astro files](check.md#node-and-typescript). `git diff --no-ext-diff --no-textconv --no-renames --name-only 'origin/<base>...<commit>'` must list no `.vue`, `.svelte`, or `.astro` file; deleted and renamed ones count. The review, and the approval's text when you post one, then says that those files were not type-checked and that the PR's changes may affect them.
 
 ## Review Output
 

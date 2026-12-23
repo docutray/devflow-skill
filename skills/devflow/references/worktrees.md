@@ -67,7 +67,7 @@ Whether the working directory carries over from one command to the next depends 
 
 ```bash
 (cd '<root>/.devflow/worktrees/feat-issue-123-auth' && npm run test)
-(cd '<root>/.devflow/worktrees/feat-issue-123-auth' || exit 1; npm ci; npm run test)
+(cd '<root>/.devflow/worktrees/feat-issue-123-auth' || exit 1; npm ci && npm run test)
 git -C '<root>/.devflow/worktrees/feat-issue-123-auth' status --short
 ```
 
