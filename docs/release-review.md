@@ -584,7 +584,8 @@ These limits are accepted. In the first four, the workflow asks although the wor
   about the lower branches of a stack that `git rebase --update-refs` moved.
 - When a branch has the user's commits and somebody else's, the user can go on from their own last commit on a new
   branch. The script asks about that branch once more in a later session, because it does not start at the base. The
-  `own:` lines leave out a commit that the user rebased or cherry-picked: such a copy can also be of a stranger's commit.
+  `own:` lines leave out a commit that the user rebased, cherry-picked, or amended: the result can also be a copy of a
+  stranger's commit.
 - In a repository made with `--separate-git-dir`, git does not say where the main checkout is. The script asks when it
   runs in a linked worktree of one. It also asks when the clone does not fetch the base branch, as after `git clone
   --single-branch` with another base, or no longer has the commits between the branch and the base, as after
@@ -594,9 +595,10 @@ These limits are accepted. In the first four, the workflow asks although the wor
 
 The script cannot see the other two, and the user made these commits on purpose:
 
-- After `git merge --squash` of somebody else's branch, the commit is the user's in every respect.
-- A commit that the user cherry-picked or rebased is a new commit of this clone. It is noticed only when its author's
-  email is not the user's, and anyone can write any email in a commit.
+- After `git merge --squash` of somebody else's branch, or `git cherry-pick -n` of their commit, the commit is the user's
+  in every respect, and gets an `own:` line.
+- A commit that the user cherry-picked or rebased, or amended, once git dropped the older entry, is a new commit of
+  this clone. It is noticed only when its author's email is not the user's, and anyone can write any email in a commit.
 
 ## Running the Clients
 

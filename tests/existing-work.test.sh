@@ -356,8 +356,18 @@ own_and_amended() { # a stranger's commit that the user amended, once with the s
     under; git merge -q --ff-only "$X"; git commit -q --amend -m mine; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"; git commit -q --amend -m again; i12; owns "$A2" "$A1" "$A2"
     git reset -q --hard "$A2"; git commit -q --allow-empty --author 'Other <other@example.invalid>' -m theirs; git commit -q --amend -m w3; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"
 }
-own_amend_counts() { own; git commit -q --amend -m w2b; theirs; git fetch -q origin "$X"; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; owns "$(at HEAD^1)" "$(at HEAD^1~1)" "$(at HEAD^1)"; }
-own_two_ends() { under; git commit -q --amend -m w2b; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; shows "^  own: $A2 w2$"; shows "^  own: $(at HEAD^1) w2b$"; hides own-tip; } # the stranger has w2, and the branch w2b
+own_amended() { own; git commit -q --amend -m w2b; theirs; git fetch -q origin "$X"; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; owns "$(at HEAD^1~1)" "$(at HEAD^1~1)"; } # the price: no line for w2b
+amended_expired() { # <below|beside>: the user amends a stranger's commit, and git drops the entry that brought it
+    ago() { d=$(($(date +%s) - $1 * 86400)); shift; GIT_COMMITTER_DATE="$d +0000" GIT_AUTHOR_DATE="$d +0000" "$@"; }
+    git config gc.reflogExpire 90.days; git config gc.reflogExpireUnreachable 30.days
+    ago 45 git switch -q -c "$B" main; ago 40 commit x w1; A1=$(at HEAD); git branch keep; git -C "$D/str" fetch -q "$D/app" "$B"
+    if [ "$1" = below ]; then theirs "$A1"; git fetch -q origin "$X1"; ago 35 git merge -q --ff-only "$X1"; else theirs; git fetch -q origin "$X1"; ago 35 git reset -q --hard "$X1"; fi
+    ago 20 git commit -q --amend -m mine; ago 10 git merge -q --no-edit keep; git gc -q; [ "$(git reflog show "$B" | grep -cE 'reset: |Fast-forward')" = 0 ] || fail 'the entry is still there'
+    moved_on; git fetch -q origin refs/pull/45/head; git merge -q --no-edit FETCH_HEAD > /dev/null 2>&1 || { git add -A; git commit -q --no-edit; }; i12; result "ask-owner $B"
+}
+own_amended_below() { amended_expired below; owns "$A1" "$A1"; }
+own_amended_beside() { amended_expired beside; owns "$A1" "$A1"; } # with the same parent as the user's commit
+own_two_ends() { under; git reset -q --hard "$A1"; commit z w3; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; shows "^  own: $A2 w2$"; shows "^  own: $(at HEAD^1) w3$"; hides own-tip; } # the stranger has w2, and the branch w3
 own_merge_of_theirs() { theirs; git switch -q -c "$B" main; git fetch -q origin "$X"; git merge -q --no-ff --no-edit "$X"; commit z w3; C=$(at HEAD); i12; result "ask-owner $B"; owns '' "$C"
     stranger eval 'git switch -q --detach origin/main; commit g s4; git push -q origin HEAD:refs/pull/46/head'; git fetch -q origin refs/pull/46/head; git merge -q --no-edit FETCH_HEAD; i12; result "ask-owner $B"; owns '' "$C"
 }
@@ -510,7 +520,7 @@ in_submodule submodule_worktree submodule_review separate_git_dir bare_main link
 signed_base signed_agreed cannot_list start_expired middle_expired end_expired reset_expired own_rebased_expired named_finish from_a_fork fork_branch_name
 pr_by_hand pr_merged_in commit_on_top fast_forwarded amended_after rebased_by_user from_rebased reset_and_back force_moved cherry_pick_ff rebase_i_unchanged
 rebase_onto_theirs branch_named_pick log_text_only mailed_patch other_author follows_pull_ref follows_url no_reflog other_machine only_on_origin stacked worktree_gone
-own_under_theirs own_around_theirs own_over_theirs own_and_picked own_and_amended own_amend_counts own_two_ends own_merge_of_theirs own_rebase_of_theirs own_other_mail own_no_reflog own_text_only own_is_head own_on_own_pr own_hostile own_many own_new_branch own_only_informs own_call_fails
+own_under_theirs own_around_theirs own_over_theirs own_and_picked own_and_amended own_amended own_amended_below own_amended_beside own_two_ends own_merge_of_theirs own_rebase_of_theirs own_other_mail own_no_reflog own_text_only own_is_head own_on_own_pr own_hostile own_many own_new_branch own_only_informs own_call_fails
 base_shadowed base_shadowed_tag base_is_a_pr base_given
 dirty_worktree dirty_main squash_waiting rebase_stopped cherry_pick_stopped locked index_lock folder_missing not_a_checkout configured_hooks diverged behind stashed review_worktree runs_nothing changes_nothing
 pr_own pr_own_by_number pr_own_by_branch pr_own_not_local fork_main pr_from_base_main pr_from_their_fork pr_moved pr_bot_commit pr_teammate_commit stranger_on_own_pr
@@ -585,10 +595,10 @@ rule() {
         main_root) echo 's/^if \[ "\$(sed -n 2p .*/if false; then/' ;;
         own_file) echo 's/"\$tmp\/listed"/"$tmp\/names"/' ;;
         real_remotes) echo 's/ \[ \$? -ne 1 \] || continue$/ :/' ;;
-        own_plain_only) echo 's/(\$4 == "commit:" ||/($4 ~ \/^(commit|cherry-pick|rebase)\/ ||/' ;;
-        own_amend) echo 's/ how == "commit (amend):" \&\& ok/ how == "commit (amend):"/; s/(how == "commit (amend):" \&\& ok)/how == "commit (amend):"/' ;;
+        own_plain_only) echo 's/(\$4 == "commit:" ||/($4 ~ \/^(commit:|cherry-pick|rebase)\/ ||/' ;;
+        own_amend) echo 's/ || \$4 " " \$5 == "commit (initial):"/ || $4 ~ \/^commit\/ \&\& $5 != "(merge):"/' ;;
         own_mail) echo 's/ || f\[3\] != email || f\[4\] != email//' ;;
-        own_second) echo 's/ok = t == \$2 \&\& /ok = /' ;;
+        own_second) echo 's/if (t == \$2 \&\& (/if ((/' ;;
         own_reach) echo 's/) clean = 0$/) clean = 1/' ;;
         own_one_end) echo 's/ \&\& ends != 2//' ;;
         own_not_head) echo 's/ \&\& last != head//' ;;
@@ -678,6 +688,8 @@ remote_without_url: real_remotes
 remote_named_like_branch: own_file
 own_and_picked: own_plain_only
 own_and_amended: own_amend own_mail
+own_amended_below: own_amend
+own_amended_beside: own_amend
 own_other_mail: own_mail
 own_text_only: own_second
 own_merge_of_theirs: own_reach

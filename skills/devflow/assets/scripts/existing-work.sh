@@ -379,16 +379,16 @@ reasons() {
 # own_commits <local branch> <base> <yes|no>: only information, in a subshell, so
 # it cannot change the result. Which commits the user made on this very branch,
 # and with "yes" the last one that has nothing else below it, unless there are
-# two such ends. Only plain commits count: a rebase or a cherry-pick also makes
-# new commits of a stranger's work.
+# two such ends. Only plain commits count: a rebase, a cherry-pick, and an amend
+# also make new commits of a stranger's work, and git may have dropped the entry
+# that showed whose it was.
 own_commits() (
     [ -n "$1" ] && [ -n "$email" ] && [ ! -s "$tmp/stop" ] && [ ! -s "$tmp/broken" ] || return 0
     g rev-list --topo-order --reverse --format='%H%x1f%P%x1f%ae%x1f%ce%x1f%<(100,trunc)%s' "refs/heads/$1" --not "refs/remotes/$remote/$2" >"$tmp/range" 2>/dev/null || return 0
     awk -v entries="$tmp/log" -v email="$email" -v tip="$3" '
-        FILENAME == entries { # the oldest entry first. An amended commit is the user'"'"'s when the one before it was
-            t = $3; sub(/^.*@\{/, "", t); sub(/\}$/, "", t); how = $4 " " $5
-            ok = t == $2 && ($4 == "commit:" || how == "commit (initial):" || (how == "commit (amend):" && ok))
-            if (ok) made[$1] = 1
+        FILENAME == entries {
+            t = $3; sub(/^.*@\{/, "", t); sub(/\}$/, "", t)
+            if (t == $2 && ($4 == "commit:" || $4 " " $5 == "commit (initial):")) made[$1] = 1
             next }
         /^commit / { next }
         { split($0, f, "\037"); here[f[1]] = 1; head = f[1]; n = split(f[2], up, " ")
