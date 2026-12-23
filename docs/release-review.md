@@ -759,6 +759,10 @@ Each result is runs that passed / runs made. A run counts only if every turn fin
 One run on `a5dbe5c` failed and led to two changes in the text, `69fc521` and `e1fb744`. Only the scenario that failed, and
 the one next to it, were run again with both.
 
+Codex ran none of these texts, because it was not available for tests. The maintainer asked for the release of 2.8.0
+knowing that. The latest Codex results are those of
+[v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
+
 #### Commit `e1fb744`
 
 Claude Code 2.1.356 with Sonnet 5.6 at low effort, on 2026-12-23: 9 runs, 18 turns, 1.12 USD as Claude Code
