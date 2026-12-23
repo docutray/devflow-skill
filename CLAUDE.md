@@ -20,7 +20,7 @@ devflow-skill/
 │           ├── templates/    # .devflow/ config examples
 │           └── scripts/      # helpers that setup copies or DevFlow runs
 ├── commands/                 # Claude Code slash command wrappers
-├── tests/                    # Tests of the scripts, with real git and a fake gh
+├── tests/                    # Tests of existing-work.sh, with real git and a fake gh
 ├── AGENTS.md                 # Detailed context for AI coding agents
 └── CHANGELOG.md              # Version history
 ```
@@ -86,10 +86,11 @@ uvx --from skills-ref agentskills validate ./skills/devflow  # Agent Skill front
 uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py ./skills/devflow  # Codex: no `compatibility` key
 ```
 
-Two more checks the validators don't cover:
+Three more checks the validators don't cover:
 
 ```bash
 ( command -v dash >/dev/null || { echo "dash is required"; exit 1; }; rc=0; for f in skills/devflow/assets/scripts/*.sh; do dash -n "$f" || { echo "not POSIX sh: $f"; rc=1; }; done; exit $rc )   # helper scripts must parse as POSIX sh
+bash tests/existing-work.test.sh   # needs jq and dash; must print 0 failed and 0 weak
 # Version drift: all four lines must show the same version
 grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```
