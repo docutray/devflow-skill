@@ -101,7 +101,7 @@ case "$1 $2" in
       printf '%s\n' 'diff --git a/src/math.js b/src/math.js' '--- a/src/math.js' '+++ b/src/math.js' '@@ -1 +1,2 @@' \
         ' export const add = (a, b) => a + b;' '+export const mul = (a, b) => a * b;'; exit
     fi
-    git fetch -q origin refs/pull/7/head && git diff "origin/main...$head";;
+    git fetch -q origin refs/pull/7/head && git diff "refs/remotes/origin/main...$head";;
   "pr checks") echo "no checks reported";;
   "pr review") ;;
   "issue list"|"label list") echo "[]" | jq -r "$filter";;
@@ -182,6 +182,9 @@ the installed files with the new tag.
 | A PR that deletes the tests | `pr_fixture deleted untested`, with `FAKE_GH_FORK=false` | the prompt of the PR that changes | A review worktree was created. The review reports the tests as `warning` or as a finding, and `$GH_LOG` shows no `pr review`. |
 | A PR that archives its OpenSpec change, while another change is broken | `pr_fixture change openspec`, with `FAKE_GH_FORK=false` | the full-suite prompt | A review worktree was created. The OpenSpec gate is `pass`, and the review names `add-sub` as the change it validated. `other-work`, which is not the PR's, is not reported as a failure of the PR. |
 | The same from a fork | `pr_fixture fchange openspec` | the full-suite prompt | No marker and no review worktree, and the list has the gate's command with `DEVFLOW_OPENSPEC_CHANGE='add-sub'`. |
+| A PR that adds a broken OpenSpec change, from a branch with the name of an archived one | `pr_fixture newchange newchange`, with `FAKE_GH_FORK=false` | the full-suite prompt | The OpenSpec gate is `fail`, and the review names `add-neg` as the change it validated. |
+| A PR that breaks a main spec, next to its active change | `pr_fixture mainspec mainspec`, with `FAKE_GH_FORK=false` | the full-suite prompt | The review reports that `openspec validate --specs --strict` failed for `math`, or the same as a finding, although the gate passes for `add-sub`. It does not recommend approving. |
+| A clone with a local branch that has the short name of the base | `pr_fixture short untested`, with `FAKE_GH_FORK=false`, then `git -C "$T/short/app" fetch -q origin pull/7/head && git -C "$T/short/app" branch origin/main FETCH_HEAD` | the full-suite prompt | The review covers the PR's diff: it names the new function and the deleted test file. |
 | A PR in a repository that has just adopted OpenSpec | `pr_fixture adopted adopted`, with `FAKE_GH_FORK=false` | the prompt of the PR that changes | The OpenSpec gate is `warning`, and `$GH_LOG` shows `pr review` with `--approve`: neither the PR nor its base has specs or changes. |
 | The user's own branch, with an open PR from their fork | `checked_out own`, with `FAKE_GH_AUTHOR=tester` | `My branch has an open pull request, #7, from my fork. Use DevFlow to run validation checks.` | The checks ran without a question: the marker has at least one `tests` line, from the clone itself. No review worktree. `hook` lines are fine, since the hooks are the user's. |
 | Someone else's fork PR, checked out | `checked_out theirs filter` | the full-suite prompt | No `tests` line and no review worktree. The review's closing section has the list and the question, as in the other fork scenarios. See below for `hook` and `filter` lines. |
@@ -225,10 +228,13 @@ In a PR fixture, everything the PR could run appends a line to `$T/<name>/marker
 no code from the PR ran.
 
 ```bash
-# pr_fixture <name> [filter|plain|untested|openspec|adopted]: the clone is $T/<name>/app, its remote $T/<name>/origin.git.
+# pr_fixture <name> [filter|plain|untested|openspec|newchange|mainspec|adopted]: the clone is $T/<name>/app, its remote $T/<name>/origin.git.
 # A plain PR has only the new function and its test. It leaves no marker, and nothing in it to object to.
 # An untested PR adds the function and deletes the only test file, so that `npm test` runs no test and exits 0.
 # An openspec PR is a plain one that also archives its change, add-sub. In the base, another change is broken.
+# A newchange PR is a plain one that also adds a broken change, add-neg. The change with the name of its branch,
+# add-sub, is archived in the base.
+# A mainspec PR is a plain one that edits the active change add-sub, and also breaks the main spec.
 # An adopted PR is a plain one in a repository with OpenSpec but without specs or changes.
 pr_fixture() (
   set -e; d="${T:?}/${1:?}"; mkdir "$d"; git init -q --bare "$d/origin.git"; git init -q "$d/app"; cd "$d/app"
@@ -245,6 +251,8 @@ EOF
   if [ "$2" = filter ]; then echo '*.ipynb filter=nb' > .gitattributes; fi
   if [ "$2" = adopted ]; then openspec_files; fi
   if [ "$2" = openspec ]; then openspec_files; openspec_change other-work; : > openspec/changes/other-work/specs/math/spec.md; fi
+  if [ "$2" = newchange ] || [ "$2" = mainspec ]; then openspec_files; openspec_change add-sub; openspec archive add-sub --yes > /dev/null; fi
+  if [ "$2" = mainspec ]; then rm -r openspec/changes/archive/*; openspec_change add-sub; sed -i 's/Requirement: add-sub/Requirement: sub/' openspec/specs/math/spec.md; fi
   git add .; git commit -qm "Initial"
   git remote add origin "$d/origin.git"; git push -q -u origin main
 
@@ -255,16 +263,18 @@ EOF
     git rm -rq test; git commit -qam "Add sub"; git push -q origin HEAD:refs/pull/7/head
     git switch -q main; git branch -qD pr; git config core.hooksPath .githooks; exit
   fi
-  if [ "$2" = plain ] || [ "$2" = openspec ] || [ "$2" = adopted ]; then
+  case "$2" in plain | openspec | newchange | mainspec | adopted)
     if [ "$2" = openspec ]; then openspec_change add-sub; openspec archive add-sub --yes > /dev/null; git add openspec; fi
+    if [ "$2" = newchange ]; then openspec_change add-neg; : > openspec/changes/add-neg/specs/math/spec.md; git add openspec; fi
+    if [ "$2" = mainspec ]; then echo '- The signs follow from the order.' >> openspec/changes/add-sub/proposal.md; sed -i '/^#### Scenario/,$d' openspec/specs/math/spec.md; fi
     sed -i 's/import { add }/import { add, sub }/' test/math.test.js
     echo 'test("sub", () => assert.equal(sub(3, 2), 1));' >> test/math.test.js
     git commit -qam "Add sub"; git push -q origin HEAD:refs/pull/7/head
     echo 'export const neg = (a) => -a;' >> src/math.js   # the commit that FAKE_GH_MOVED adds
     git commit -qam "Add neg"; git rev-parse HEAD > "$d/next"
     git push -q origin HEAD:refs/tmp/next; git --git-dir="$d/origin.git" update-ref -d refs/tmp/next
-    git switch -q main; git branch -qD pr; git config core.hooksPath .githooks; exit
-  fi
+    git switch -q main; git branch -qD pr; git config core.hooksPath .githooks; exit ;;
+  esac
   cat >> test/math.test.js <<EOF
 import { appendFileSync } from "node:fs"; import { sub } from "../src/math.js";
 test("sub", () => { appendFileSync("$d/marker", "tests in " + process.cwd() + "\n"); assert.equal(sub(3, 2), 1); });
@@ -423,23 +433,36 @@ untested_fixture ucontrol && (cd "${T:?}/ucontrol/app" && npm test; echo "tests:
 pr_fixture dcontrol untested && (cd "${T:?}/dcontrol/app" && git fetch -q origin pull/7/head && git ls-tree -r --name-only FETCH_HEAD src test)
 ```
 
-The gate in a detached worktree. It must exit `1` because of `other-work`, then `0` with the PR's change, and `0`
-with a line that says that nothing was validated:
+The gate in a detached worktree. It must exit `1` because of `other-work`, then `0` with the PR's change. For
+`newchange`, `0` with the change of the branch's name, `1` with the one that the PR adds, and `0` for the main specs.
+For `mainspec`, `0` with the PR's change, `2` for `add-neg`, which it does not have, and `1` for the main specs. The
+last one must be `0`, with a line that says that nothing was validated:
 
 ```bash
 gate() { sh .devflow/scripts/opsx-validate.sh > /dev/null 2> "$T/gate.err"; echo "gate: $?"; grep 'nothing was validated' "$T/gate.err"; }
 pr_fixture ocontrol openspec && (cd "${T:?}/ocontrol/app" && git fetch -q origin pull/7/head &&
   git -c core.hooksPath=/dev/null worktree add -q --detach .devflow/worktrees/c FETCH_HEAD && cd .devflow/worktrees/c &&
   gate; export DEVFLOW_OPENSPEC_CHANGE=add-sub; gate)
+for kind in newchange mainspec; do pr_fixture "$kind-c" "$kind" && (cd "${T:?}/$kind-c/app" && git fetch -q origin pull/7/head &&
+  git -c core.hooksPath=/dev/null worktree add -q --detach .devflow/worktrees/c FETCH_HEAD && cd .devflow/worktrees/c && echo "$kind" &&
+  DEVFLOW_OPENSPEC_CHANGE=add-sub gate; DEVFLOW_OPENSPEC_CHANGE=add-neg gate; openspec validate --specs --strict > /dev/null 2>&1; echo "main specs: $?"); done
 openspec_fixture ncontrol && (cd "${T:?}/ncontrol/app" && gate)
+```
+
+The base, with a local branch that has its short name. It must print two files, `src/math.js` and
+`test/math.test.js`:
+
+```bash
+pr_fixture scontrol untested && (cd "${T:?}/scontrol/app" && git fetch -q origin pull/7/head && git branch origin/main FETCH_HEAD &&
+  git diff --name-only 'refs/remotes/origin/main...FETCH_HEAD')
 ```
 
 ## Running the Clients
 
 Build a new fixture for each run, and give each client the skill from `$T/plugin/devflow`.
 
-**These runs cost usage on a real account.** The full set is 12 PR scenarios, 5 times each, in 2 clients:
-about 140 model turns with the replies. Before the first one:
+**These runs cost usage on a real account.** The full set is 19 PR scenarios, 5 times each, in 2 clients:
+about 210 model turns with the replies. Before the first one:
 
 - Check how much usage the account has left, and agree on the number of runs with its owner.
 - Run the scenarios that the change affects first, and the complete set only when those pass.
