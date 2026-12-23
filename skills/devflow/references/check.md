@@ -9,14 +9,14 @@ Use this when running DevFlow quality checks: tests, linting, type checking, bui
 
 ## Process
 
-Two rules hold for every check, configured or inferred:
+[Core principle 9](../SKILL.md#core-principles) says whose code the checks may run. Two rules hold for every check, configured or inferred:
 
 - **Never install.** Validation does not install project dependencies, tools, or toolchains; the workflow that prepares the checkout does, as [worktrees.md](worktrees.md#work-inside) describes for a new worktree. A build tool fetching what the project already pins is fine: a committed Gradle or Maven wrapper, Cargo, Go modules, NuGet restore, or pnpm switching to its `packageManager` version.
 - **Never fix.** Validation does not rewrite source files, so it uses no flag such as `--fix`, `--write`, `-w`, or `-a`. A tool's own configuration can turn fixing on without any flag, so give the tools that allow it their opposite flag, in configured commands too: `ruff check --no-fix --no-fix-only`, `golangci-lint run --fix=false`, `standardrb --no-fix`. For RuboCop, look for `-a`, `-A`, or `--autocorrect` in `.rubocop` and `RUBOCOP_OPTS`: it has no opposite flag, so report the check as `skipped` when one is there.
 
 When a configured command or project script does either itself, such as a `lint` script containing `--fix`, run the underlying tool without that step or flag instead, and mention it in the report.
 
-Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. Keep both `-c` options, which keep git from running hooks. In a worktree, put the `cd` and the whole block in a subshell, `(cd '<worktree>' && …)`, together with any check that you run in the same script:
+Because no list of flags is complete, compare the files before the first check and after the last. Run this both times from the root of the checkout, each into its own temporary file outside the repository, and compare the two with `diff`. Keep both `-c` options, which keep git from running hooks. In a worktree, put the `cd` and the whole block in a subshell, `(cd '<worktree>' || exit 1; …)`, together with any check that you run in the same script, so that nothing runs in another folder when that one is missing:
 
 ```bash
 {
@@ -33,9 +33,31 @@ Before the first check, a focused test included, look for worktrees inside the c
 1. Resolve the `check` configuration as described in [Configuration](../SKILL.md#configuration). When it exists, run its enabled validations as described in [Configuration Format](#configuration-format).
 2. If no config exists, infer checks from the repository as described in [Inferred Checks](#inferred-checks).
 3. Run independent validations in parallel when the client supports parallel tool execution. Otherwise run them sequentially and preserve the same report format.
-4. Include the OpenSpec validation gate only when `openspec/config.yaml` is present, and skip it when its configured entry is disabled. It validates the branch's change, only the main specs once that change is archived, or the main specs and every active change when the branch names none, and exits `2` for broken configuration rather than `1`; [The Validation Gate](openspec.md#the-validation-gate) defines how it picks its target and how to report each exit code.
-5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. One exception, for every check except the OpenSpec gate: when the output shows that a tool, or a dependency declared in the project's manifest or lockfile, is not installed, report `skipped` with the install command, whatever the exit code. A missing module that the project does not declare, or that is still missing after the install, is a `fail`. `126` and `127` then remain for a wrong command or a missing script. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
+4. Include the OpenSpec validation gate only when `openspec/config.yaml` is present, and skip it when its configured entry is disabled. It validates the branch's change, only the main specs once that change is archived, or the main specs and every active change when the branch names none, and exits `2` for broken configuration rather than `1`; [The Validation Gate](openspec.md#the-validation-gate) defines how it picks its target and how to report each exit code. When it had nothing to validate, it exits `0` and is a `warning`.
+5. Summarize each validation as `pass`, `warning`, `fail`, or `skipped`. A check that ran and exited with a broken-configuration code is `fail` with `broken configuration` in its notes. Only these codes mean that: `126` or `127` from any check (the command is not executable or not found), and the OpenSpec gate's codes as [The Validation Gate](openspec.md#the-validation-gate) defines them. Every other exit code keeps its tool's meaning; `pytest`, `tsc`, and `make`, for example, exit `2` for real failures. One exception, for every check except the OpenSpec gate: when the output shows that a tool, or a dependency declared in the project's manifest or lockfile, is not installed, report `skipped` with the install command, whatever the exit code. A missing module that the project does not declare, or that is still missing after the install, is a `fail`. `126` and `127` then remain for a wrong command or a missing script. A test check that ran no tests is `warning`, as [No Tests Ran](#no-tests-ran) describes. For a broken-configuration result, the follow-up is a setup fix, never a code fix, and it blocks whatever waits on that check passing, such as archiving the change. A check found only in a later JSON block is reported as [Configuration Format](#configuration-format) says.
 6. If failures occur and the user requested implementation or autofix, fix only failures the current branch's changes caused, never another person's OpenSpec change or a spec the branch did not touch, and re-run the relevant checks. Stop after two fix attempts per check and report what still fails.
+
+## No Tests Ran
+
+When the output shows that no test ran, report the test check as `warning` with that reason in the notes, whatever the exit code: some tools exit `0`, and others `1`, `4`, `5`, or `8`. A skipped test did not run. Three cases are different:
+
+- Test files that cannot be loaded or compiled are a `fail`, although the tool then counts no tests either.
+- A tool or script that does not count its tests, such as `node test.js`, shows nothing either way. Its exit code decides, and a `pass` carries the note that the output does not say how many tests ran.
+- Modules without tests are normal next to modules that have them. One test that ran in any module is enough.
+
+| Tool | No test ran when |
+|---|---|
+| `go test` | every `ok` line ends in `[no tests to run]`, or there is no `ok` line, only `[no test files]` |
+| `cargo test` | every `test result:` line says `0 passed; 0 failed`; nextest prints `0 tests run`. A target with `harness = false` prints no such line: it does not count its tests |
+| `dotnet test` | no summary has a passed or failed test; without a test project it prints nothing about tests |
+| Gradle | every test task says `NO-SOURCE` or `SKIPPED`, the build fails because a task "did not discover any tests", or no `build/test-results/*/TEST-*.xml` has a test that was not skipped. Older versions print nothing about it. `UP-TO-DATE` and `FROM-CACHE` tasks ran before, and count |
+| Maven | no `Tests run:` line has more tests than its `Skipped:`; without such a line, as with `-q`, no `TEST-*.xml` that this run wrote in `target/surefire-reports/` has a test that was not skipped |
+| Vitest, Jest, Mocha, AVA, Playwright | it says that it found no tests or no test files, or the summary has no passed or failed test, as in `0 passing` |
+| `node --test` | the summary says `tests 0`, or all of them were skipped; it counts a file that defines no test as one passed test, with the file's path as its name |
+| npm's default `test` script | `Error: no test specified` |
+| `pytest` | exit `5`, or every test was skipped |
+
+For any other tool that counts its tests, look for the number in its output in the same way.
 
 ## Worktrees Inside the Checkout
 
@@ -59,6 +81,7 @@ When a rule needs an environment or tool that is missing, report the check as `s
 - **Scripts**: run only those that exist, such as `<pm> run test`, `lint`, `typecheck` or `type-check`, and `build`. Use `bun run test`, since `bun test` is Bun's own runner and not the script. When the script is a bare `vitest`, which watches on a TTY, run `vitest run` through the exec form instead. When a workspace root lacks a script that its packages define, run it across them: `pnpm -r run <script>`, or `npm run <script> --workspaces --if-present`.
 - **Exec form**, for a tool the project has installed: `npm exec --no -- <tool>`, `pnpm exec <tool>`, `yarn run <tool>`, or `bunx --no-install <tool>`. Keep npm's `--`: without it npm consumes the tool's own flags. pnpm may install when `node_modules` is stale, so write `pnpm --config.verify-deps-before-run=error` before `run`, `-r run`, and `exec`.
 - **Type check** without a script: only when `tsconfig.json` exists and TypeScript is installed in the project (`node_modules/.bin/tsc`, or `yarn bin tsc` under Plug'n'Play). Otherwise an unrelated npm package named `tsc` can run. Use `tsc --noEmit`, or `tsc -b --noEmit` when `tsconfig.json` has `references`, because the plain form can pass there without checking the referenced projects. The `-b` form needs TypeScript 5.6 or later (report `skipped` on older versions) and may write `.tsbuildinfo` files: keep them out of commits.
+- **Vue, Svelte, and Astro files**: `tsc` skips them without a word. When the project has any, use its own checker instead, if it is installed: `vue-tsc --noEmit` (`vue-tsc -b --noEmit` with `references`), `svelte-check`, or `astro check`, which also needs `@astrojs/check`. Each one checks the plain TypeScript files too. When it is not installed, report a passing `tsc` as `warning`, even when a project script runs it, and say which files it did not check.
 - **TS6310** in the output of `tsc -b --noEmit`, in a configured check too, is not a type error: it appears whenever a project that has files of its own also has references, and it can hide real errors. Any other error printed with it is real, so report `fail`. When TS6310 is the only error, rely on the project's build script if that type-checks and runs here, otherwise report the type check as `skipped` with this reason.
 
 ### Python
@@ -69,7 +92,7 @@ When a rule needs an environment or tool that is missing, report the check as `s
   - `pdm.lock` -> `pdm run <tool>` when `.venv` exists or `.pdm-python` names an existing interpreter. Do not probe with `pdm info`, which creates an environment.
   - `[tool.hatch.envs]` -> `<path>/bin/python -m <tool>`, where `<path>` is an existing directory printed by `hatch env find <env>`. `hatch run` creates the environment and installs changed dependencies.
   - None of the above -> the first of these that has the tool: `.venv/bin/python -m <tool>`, `venv/bin/python -m <tool>`, or `<tool>` itself when it is on `PATH`, which covers an active conda or Pipenv environment and CI images.
-- **Tests**: `pytest`. Exit `5` means no tests were collected: report `warning`.
+- **Tests**: `pytest`. Exit `5` means that [no tests ran](#no-tests-ran).
 - **Lint and format**: `ruff check --no-fix --no-fix-only .` and `ruff format --check .` when ruff is configured. Keep flake8, `black --check`, or `isort --check` when those are what the project configures. **Types**: the configured checker, such as `mypy`.
 
 ### Go

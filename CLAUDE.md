@@ -18,8 +18,9 @@ devflow-skill/
 │       ├── references/
 │       └── assets/
 │           ├── templates/    # .devflow/ config examples
-│           └── scripts/      # helpers setup copies into consumer repos
+│           └── scripts/      # helpers that setup copies or DevFlow runs
 ├── commands/                 # Claude Code slash command wrappers
+├── tests/                    # Tests of existing-work.sh, with real git and a fake gh
 ├── AGENTS.md                 # Detailed context for AI coding agents
 └── CHANGELOG.md              # Version history
 ```
@@ -51,7 +52,7 @@ Every wrapper follows the same shape: read `@${CLAUDE_PLUGIN_ROOT}/skills/devflo
 
 ### Two Kinds of Config — Don't Confuse Them
 
-`.devflow/{check,feat,dev,review-pr}.md` is project-local config that DevFlow **reads in the repositories that install it**. It does not exist in this repo and should not be created here. `skills/devflow/assets/templates/` holds the examples the setup workflow adapts when generating those files in a consumer repo. `skills/devflow/assets/scripts/` holds helpers, such as the OpenSpec gate `opsx-validate.sh`, that setup copies into the consumer repo's `.devflow/scripts/`, because a check command cannot know where the skill is installed. Scripts there must be POSIX `sh` (test under `dash`).
+`.devflow/{check,feat,dev,review-pr}.md` is project-local config that DevFlow **reads in the repositories that install it**. It does not exist in this repo and should not be created here. `skills/devflow/assets/templates/` holds the examples the setup workflow adapts when generating those files in a consumer repo. `skills/devflow/assets/scripts/` holds helpers. Setup copies the OpenSpec gate `opsx-validate.sh` into the consumer repo's `.devflow/scripts/`, because a check command cannot know where the skill is installed. The development workflow runs `existing-work.sh` from the skill's own folder, never from the checkout, which may hold somebody's pull request. Scripts there must be POSIX `sh` (test under `dash`).
 
 The legacy location is `.claude/details/commands/`, still read for backward compatibility. New files are never created there; an existing one may be edited in place so a repository keeps a single source of truth. The canonical path is client-neutral because Codex is a first-class target and must not have a `.claude/` directory written into its repositories.
 
@@ -76,7 +77,7 @@ npx skills add https://github.com/docutray/devflow-skill --skill devflow
 
 ## Build & Test Commands
 
-There is no build step or test suite. Validation is manifest linting plus manual installation testing. `docs/release-review.md` describes the full review of an update, with isolated installs and behavior tests in both clients.
+There is no build step. Validation is manifest linting, the tests of `existing-work.sh` (`bash tests/existing-work.test.sh`, which needs `jq` and `dash`), and manual installation testing. `docs/release-review.md` describes the full review of an update, with isolated installs and behavior tests in both clients.
 
 ```bash
 jq empty .claude-plugin/marketplace.json    # marketplace JSON must parse
@@ -85,10 +86,11 @@ uvx --from skills-ref agentskills validate ./skills/devflow  # Agent Skill front
 uvx --with pyyaml python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py ./skills/devflow  # Codex: no `compatibility` key
 ```
 
-Two more checks the validators don't cover:
+Three more checks the validators don't cover:
 
 ```bash
 ( command -v dash >/dev/null || { echo "dash is required"; exit 1; }; rc=0; for f in skills/devflow/assets/scripts/*.sh; do dash -n "$f" || { echo "not POSIX sh: $f"; rc=1; }; done; exit $rc )   # helper scripts must parse as POSIX sh
+bash tests/existing-work.test.sh   # needs jq and dash; must print 0 failed and 0 weak
 # Version drift: all four lines must show the same version
 grep -n '^  version:' skills/devflow/SKILL.md; grep -n '"version"' .claude-plugin/marketplace.json; grep -n 'Current version' README.md; grep -n '^| `devflow`' AGENTS.md
 ```
@@ -147,7 +149,7 @@ References link to each other's headings by anchor (`check.md#configuration-form
 
 ### Markdown
 - YAML frontmatter for metadata, ATX-style headers, code blocks with language specifiers
-- Commands in the references put placeholders for names, titles, and paths in single quotes; see core principle 10 in `SKILL.md`
+- In the references, put placeholders for titles, labels, branch names, and repository paths in single quotes; see core principle 10 in `SKILL.md`
 
 ### JSON
 - 4-space indentation

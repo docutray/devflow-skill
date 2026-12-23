@@ -6,6 +6,60 @@ This project follows Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+- The development workflow continues work that exists already instead of starting it again: an implementation
+  that was interrupted, or your pull request after a review. Ask for the issue as before, or name the pull
+  request or the branch, as in "address the review of my pull request #45" or `/devflow:dev pr#45`. It works on
+  the same branch, addresses the open review comments, and pushes to the same pull request, without a force
+  push, after a last look at whether it is still open. It does not answer the comments or ask for a new review
+  by itself.
+- Before it creates a branch, the workflow looks for that work with a script that changes nothing but the
+  remote-tracking refs. It goes on without a question only when git shows that the commits were made in your
+  clone, or the pull request is yours. It asks before it continues a teammate's work, work made on another
+  computer, or a checkout with uncommitted changes, and it does not continue the pull request of a stranger or a
+  bot. It also asks when git no longer has the history that shows it, which can happen to your own branch after a
+  month, and it says when commits may come from a fork. If you do not know where they come from, it starts nothing,
+  and offers to review them. When a branch has your commits and somebody else's, it names
+  yours, and offers to go on from the last of them on a new branch when nothing else is below it. A run in which
+  nobody can answer stops there and says why.
+- In a repository from GitHub, that search needs `gh` to answer. When `gh` is installed but nobody is logged in, or the
+  network fails, the workflow asks before it starts an issue, because a pull request may exist already. Log in with
+  `gh auth login`. Without `gh`, it goes on as before and does not look for pull requests.
+
+### Changed
+- A test check that ran no tests is now a `warning` with that reason, in every tool and whatever its exit
+  code. `go test`, `cargo test`, `dotnet test`, Gradle, Maven, and `node --test` can exit `0` without running
+  one, which counted as a pass. Test files that fail to load or compile are still a `fail`, and a module without
+  tests next to others that have them is not a problem. For a script that does not count its tests, the exit
+  code decides, and the report says that the number is not known.
+- In a project with Vue, Svelte, or Astro files, validation uses `vue-tsc`, `svelte-check`, or `astro check` when
+  installed. Without them, a passing `tsc` is a `warning` that names the files it did not check. It does not
+  block the approval of a pull request that changes no such file, but the review says it.
+- PR review no longer approves a pull request whose test check ran no tests, unless neither the pull request nor
+  its base has any. One that deletes the tests stays blocked. Before, only pytest had such an exception, and
+  other tools passed without a word.
+- The OpenSpec gate says when it had nothing to validate, because the repository has no main specs and no active
+  changes, and DevFlow reports that as a `warning` instead of a pass. It does not block the approval of a pull
+  request when its base has none either. The exit codes keep their meaning. Run setup again to update the
+  script that it copied into `.devflow/scripts/`.
+- The gate also says when a change is archived but the repository has no main specs. That is still a pass.
+
+### Fixed
+- PR review validates the OpenSpec changes that the pull request touches, and the main specs when it edits them.
+  It used to validate every active change, so another person's unfinished one could fail the review. When the
+  pull request touches no change, the name of its branch decides, and when that names none either, the review
+  validates all of them and says so.
+- PR review always reads the base from the remote's copy of it.
+- PR review compares the requirements of a change that the pull request archives with the main specs, because
+  the OpenSpec CLI does not notice when a change was archived without updating them.
+- Setup ends by naming the files to commit, and says that they must reach the base branch before the other
+  workflows can use them in a worktree. Until then, development in a worktree reads the configuration from the
+  main checkout and says so, instead of working without it.
+- Setup enables the OpenSpec gate in a new `check.md` when the repository uses OpenSpec.
+- Planning an epic again after its branch could not be pushed reuses the local branch, when it holds no commits
+  of its own. Otherwise it stops and names them.
+- When the folder of a worktree is missing, the commands meant for it no longer run in the main checkout.
+
 ## [2.7.2] - 2026-12-22
 
 ### Changed

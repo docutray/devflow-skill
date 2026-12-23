@@ -48,6 +48,7 @@ DevFlow is a skill, so you invoke it in natural language. This works the same in
 Use DevFlow to configure this repository.
 Use DevFlow to create a GitHub issue for adding invoice export.
 Use DevFlow to implement issue #123 in an isolated worktree and run full validation.
+Use DevFlow to address the review of my pull request #45.
 Use DevFlow to review PR #45 and fix any blocking issues.
 ```
 
@@ -68,7 +69,7 @@ Installing the Claude Code plugin additionally registers namespaced slash comman
 |---|---|---|
 | Setup | Configure DevFlow for your project | `/devflow:devflow-setup` |
 | Feature planning | Create feature specifications and GitHub issues | `/devflow:feat` |
-| Implementation | Implement features from GitHub issues | `/devflow:dev` |
+| Implementation | Implement GitHub issues, and continue that work after an interruption or a review | `/devflow:dev` |
 | Validation | Run parallel validations (tests, lint, types, build) | `/devflow:check` |
 | PR review | Perform comprehensive PR reviews | `/devflow:review-pr` |
 | Research | Research topics before planning | `/devflow:research` |

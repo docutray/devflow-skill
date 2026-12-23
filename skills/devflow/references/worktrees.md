@@ -53,7 +53,7 @@ git -C '<root>' worktree add '<root>/.devflow/worktrees/<sanitized-branch>' '<ex
 
 Keep `--no-track` on a new branch. Without it the branch tracks `origin/<base-branch>`, so a bare `git push` refuses to push, or with `push.default=upstream` pushes the work onto the base branch. Push the new branch the first time with `git push -u origin '<branch>'`.
 
-A PR under review gets a detached worktree at the reviewed commit instead, so it works for forks and never competes with a branch checked out elsewhere. For a fork, a bot's PR, or a PR of unknown origin, it exists only after the user agrees, as [review-pr.md](review-pr.md) describes. Create it with the command given there, which runs without hook scripts; the worktrees of your own branches keep theirs.
+A PR under review gets a detached worktree at the reviewed commit instead, so it works for forks and never competes with a branch checked out elsewhere. For a fork, a bot's PR, or a PR of unknown origin, it exists only after the user agrees, as [review-pr.md](review-pr.md) describes. Create it with the command given there, which runs without hook scripts; the worktrees of [the user's own work](../SKILL.md#core-principles) keep theirs.
 
 `<root>` is the absolute path the Main Checkout snippet printed. Substitute it literally; a shell variable does not survive from one command to the next.
 
@@ -63,10 +63,11 @@ A branch can be checked out in only one worktree at a time; `git worktree list` 
 
 **For a PR review worktree**, add the two `-c` options from [review-pr.md](review-pr.md#review-worktree) to every git command here, and run git only from that worktree's root or `<root>`.
 
-Whether the working directory carries over from one command to the next depends on the client, so never rely on it. Set the working directory explicitly for every command that must run in the worktree, either through the client's working-directory option or with a `cd` in a subshell. Without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly:
+Whether the working directory carries over from one command to the next depends on the client, so never rely on it. Set the working directory explicitly for every command that must run in the worktree, either through the client's working-directory option or with a `cd` in a subshell. Without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. When more than one command follows the `cd`, write `|| exit 1;` after it: `&&` guards only the first one, and the others would run in the caller's folder if the worktree is missing:
 
 ```bash
 (cd '<root>/.devflow/worktrees/feat-issue-123-auth' && npm run test)
+(cd '<root>/.devflow/worktrees/feat-issue-123-auth' || exit 1; npm ci && npm run test)
 git -C '<root>/.devflow/worktrees/feat-issue-123-auth' status --short
 ```
 

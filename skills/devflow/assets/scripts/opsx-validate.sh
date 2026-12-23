@@ -19,7 +19,8 @@
 #   set, and otherwise is reported on stderr before the last case.
 #
 # Exit codes:
-#   0  validation passed
+#   0  validation passed, or there was nothing to validate, which a note on stderr
+#      says: no main specs and no changes, or no main specs for an archived change
 #   1  validation failed
 #   2  broken configuration: openspec CLI missing, `openspec list` failing, or a
 #      DEVFLOW_OPENSPEC_CHANGE that names no active or archived change
@@ -37,6 +38,12 @@ CHANGE=$(printf '%s' "${DEVFLOW_OPENSPEC_CHANGE:-$(git symbolic-ref --quiet --sh
 # Print the "name" values of `openspec list --json` output read from stdin.
 names() {
     grep -o '"name": *"[^"]*"' | sed 's/^"name": *"//; s/"$//'
+}
+
+# Succeed when the CLI finds nothing to validate, which it does not treat as a
+# failure: `found_nothing --specs` or `found_nothing --all`.
+found_nothing() {
+    openspec validate "$1" --strict --json 2>/dev/null | tr -d ' \t\r\n' | grep -Fq '"items":[]'
 }
 
 if ! command -v openspec >/dev/null 2>&1; then
@@ -65,7 +72,12 @@ if [ -n "$CHANGE" ]; then
         if printf '%s\n' "$ARCHIVED" | names |
             sed 'p; s/^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}-//' | grep -Fqx -- "$CHANGE"; then
             echo "opsx_validate: change '$CHANGE' is archived; validating the main specs only" >&2
-            exec openspec validate --specs --strict
+            openspec validate --specs --strict
+            status=$?
+            if [ "$status" -eq 0 ] && found_nothing --specs; then
+                echo "opsx_validate: there are no main specs, so this run checked nothing" >&2
+            fi
+            exit "$status"
         fi
     elif [ -n "${DEVFLOW_OPENSPEC_CHANGE:-}" ]; then
         echo "opsx_validate: openspec list --archived failed; check the OpenSpec setup" >&2
@@ -83,4 +95,11 @@ fi
 # No change to target: check the main specs and every active change, so the
 # gate never passes without checking the branch's change.
 echo "opsx_validate: no active change named '${CHANGE:-<detached HEAD>}'; validating the main specs and every active change" >&2
-exec openspec validate --all --strict
+openspec validate --all --strict
+status=$?
+
+# With no main specs and no changes, the CLI validates nothing and exits 0.
+if [ "$status" -eq 0 ] && [ -z "$(printf '%s\n' "$ACTIVE" | names)" ] && found_nothing --all; then
+    echo "opsx_validate: nothing was validated: there are no main specs and no active changes" >&2
+fi
+exit "$status"
