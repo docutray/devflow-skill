@@ -175,8 +175,8 @@ Skills auto-activate when user queries match trigger terms in the description. T
 - Use ATX-style headers (`#` not `===`)
 - Line length: ~100 characters for readability
 - Use code blocks with language specifiers
-- Commands in the references put placeholders for names, titles, and paths in single quotes; see core
-  principle 10 in `SKILL.md`
+- In the references, put placeholders for titles, labels, branch names, and repository paths in single
+  quotes; see core principle 10 in `SKILL.md`
 
 ### JSON Files
 - 4-space indentation
@@ -296,7 +296,7 @@ claude plugin update devflow@docutray-skills
 ### Adding a Slash Command
 
 1. Create file: `commands/command-name.md`
-2. Add YAML frontmatter with `description`, a scoped `allowed-tools` pre-approval list, and a single-string `argument-hint`
+2. Add YAML frontmatter with `description`, a scoped `allowed-tools` pre-approval list, a single-string `argument-hint`, and `disable-model-invocation: true`
 3. Delegate command behavior to `skills/devflow/SKILL.md` and a reference file
 4. Update versions and changelog
 
