@@ -376,6 +376,29 @@ reasons() {
     elif [ "$1" = yes ]; then say "  next: ask-unless-named"
     else say "  next: ask"; fi
 }
+# own_commits <local branch> <base> <yes|no>: only information, in a subshell, so
+# it cannot change the result. Which commits the user made on this very branch,
+# and with "yes" the last one that has nothing else below it, unless there are
+# two such ends. Only plain commits count: a rebase or a cherry-pick also makes
+# new commits of a stranger's work.
+own_commits() (
+    [ -n "$1" ] && [ -n "$email" ] && [ ! -s "$tmp/stop" ] && [ ! -s "$tmp/broken" ] || return 0
+    g rev-list --topo-order --reverse --format='%H%x1f%P%x1f%ae%x1f%ce%x1f%<(100,trunc)%s' "refs/heads/$1" --not "refs/remotes/$remote/$2" >"$tmp/range" 2>/dev/null || return 0
+    awk -v entries="$tmp/log" -v email="$email" -v tip="$3" '
+        FILENAME == entries { # the oldest entry first. An amended commit is the user'"'"'s when the one before it was
+            t = $3; sub(/^.*@\{/, "", t); sub(/\}$/, "", t); how = $4 " " $5
+            ok = t == $2 && ($4 == "commit:" || how == "commit (initial):" || (how == "commit (amend):" && ok))
+            if (ok) made[$1] = 1
+            next }
+        /^commit / { next }
+        { split($0, f, "\037"); here[f[1]] = 1; head = f[1]; n = split(f[2], up, " ")
+          if (!(f[1] in made) || f[3] != email || f[4] != email) next
+          sub(/ *$/, "", f[5]); if (++count <= 40) print "  own: " f[1] " " f[5]
+          clean = 1; for (i = 1; i <= n; i++) if ((up[i] in here) && !(up[i] in proven)) clean = 0
+          if (clean) { proven[f[1]] = 1; if (last != "" && f[2] != last) ends = 2; last = f[1] } }
+        END { if (count > 40) print "  note: only the first 40 of " count " own commits are listed"
+              if (tip == "yes" && last != "" && last != head && ends != 2) print "  own-tip: " last }' "$tmp/log" "$tmp/range" | clean
+)
 settle() { # after the user agreed, only what that cannot settle is left
     [ "$agreed" = no ] || [ "$1" = no ] || { grep -E "$others|$unknown" "$tmp/doubts" >"$tmp/left"; mv "$tmp/left" "$tmp/doubts"; }
 }
@@ -495,7 +518,7 @@ own_pr() {
     fi
     doubts "$lb" '' "$pbase" "$oid" >"$tmp/doubts"
     settle "$named"
-    if [ -s "$tmp/doubts" ]; then reasons no; checkout_of "$lb"; found 1 ask-owner "$num"; return; fi
+    if [ -s "$tmp/doubts" ]; then reasons no; own_commits "$lb" "$pbase" no; checkout_of "$lb"; found 1 ask-owner "$num"; return; fi
     mixed=$(facts %ae "$oid" --not "refs/remotes/$remote/$pbase" | grep -Fvxc -- "$email")
     [ "$mixed" -eq 0 ] || say "  note: $mixed commits in the pull request have another author's email"
     say "  push: $hr HEAD:refs/heads/$name"
@@ -522,7 +545,7 @@ branch_candidate() { # a branch that is not the head of a pull request above
     [ -z "$lb" ] || say "  local: $(id "refs/heads/$1") $1"
     [ -z "$rh" ] || say "  remote: $rh $rr/$1"
     if [ -s "$tmp/doubts" ]; then
-        reasons "$pushed"; checkout_of "$lb"
+        reasons "$pushed"; own_commits "$lb" "$base" yes; checkout_of "$lb"
         if [ "$read_prs" = yes ]; then found 3 ask-owner "$1"; else found 3 unknown "$1"; fi
     elif [ -n "$lb" ] && [ "$(revs --count "refs/heads/$1" --not "refs/remotes/$remote/$base")" = 0 ] && grep -Fqx "$(id "refs/heads/$1")" "$tmp/made"; then
         say "  reason: every commit is already on $remote/$base"; checkout_of "$1"; found 6 merged "$1"

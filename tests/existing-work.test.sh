@@ -340,6 +340,58 @@ only_on_origin() { own; git push -q origin "$B"; git switch -q main; git branch 
 stacked() { git switch -q -c other main; commit o o1; git switch -q -c "$B"; commit x w1; i12; result "ask-owner $B"; }
 worktree_gone() { worktree; (cd "$W" && commit x w1); commit m m1; git push -q origin main; (cd "$W" && git rebase -q main); git worktree remove "$W"; i12; result "ask-owner $B"; }
 
+# ------------------------------------- own: and own-tip:, which only inform
+
+at() { git rev-parse "$1"; }
+owns() { # exactly these commits, and then this own-tip, or none
+    tip=$1; shift; [ "$(printf '%s\n' "$OUT" | sed -n 's/^  own: \([0-9a-f]*\) .*/\1/p')" = "$(printf '%s\n' "$@" | sed '/^$/d')" ] || fail "other own commits: $(printf '%s\n' "$OUT" | grep '^  own: ')"
+    [ "$(printf '%s\n' "$OUT" | sed -n 's/^  own-tip: //p')" = "$tip" ] || fail "expected own-tip '$tip': $(printf '%s\n' "$OUT" | grep '^  own-tip')"
+}
+under() { own; A1=$(at HEAD~1); A2=$(at HEAD); git -C "$D/str" fetch -q "$D/app" "$B"; theirs "${1:-$A2}"; git fetch -q origin "$X"; } # the stranger builds on it
+own_under_theirs() { under; git merge -q --ff-only "$X"; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"; shows "^  own: $A2 w2$"; }
+own_around_theirs() { under; git merge -q --ff-only "$X"; commit z w3; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2" "$(at HEAD)"; }
+own_over_theirs() { theirs; git fetch -q origin "pull/45/head:$B"; git switch -q "$B"; commit z w3; i12; result "ask-owner $B"; owns '' "$(at HEAD)"; }
+own_and_picked() { under origin/main; git cherry-pick "$X1" > /dev/null; commit z w3; C=$(at HEAD); git merge -q --no-edit -X theirs "$X"; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2" "$C"; }
+own_and_amended() { # a stranger's commit that the user amended, once with the same email
+    under; git merge -q --ff-only "$X"; git commit -q --amend -m mine; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"; git commit -q --amend -m again; i12; owns "$A2" "$A1" "$A2"
+    git reset -q --hard "$A2"; git commit -q --allow-empty --author 'Other <other@example.invalid>' -m theirs; git commit -q --amend -m w3; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"
+}
+own_amend_counts() { own; git commit -q --amend -m w2b; theirs; git fetch -q origin "$X"; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; owns "$(at HEAD^1)" "$(at HEAD^1~1)" "$(at HEAD^1)"; }
+own_two_ends() { under; git commit -q --amend -m w2b; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; shows "^  own: $A2 w2$"; shows "^  own: $(at HEAD^1) w2b$"; hides own-tip; } # the stranger has w2, and the branch w2b
+own_merge_of_theirs() { theirs; git switch -q -c "$B" main; git fetch -q origin "$X"; git merge -q --no-ff --no-edit "$X"; commit z w3; C=$(at HEAD); i12; result "ask-owner $B"; owns '' "$C"
+    stranger eval 'git switch -q --detach origin/main; commit g s4; git push -q origin HEAD:refs/pull/46/head'; git fetch -q origin refs/pull/46/head; git merge -q --no-edit FETCH_HEAD; i12; result "ask-owner $B"; owns '' "$C"
+}
+own_rebase_of_theirs() { rebased_by_user; commit z w3; i12; result "ask-owner $B"; owns '' "$(at HEAD)"; }
+own_other_mail() { under; git merge -q --ff-only "$X"; git -c user.email=old@example.invalid commit -q --allow-empty -m old; git commit -q --allow-empty --author 'Other <other@example.invalid>' -m other; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"; }
+own_no_reflog() { under; git merge -q --ff-only "$X"; git reflog expire --expire=all --all; i12; result "ask-owner $B"; owns ''; }
+own_text_only() { under; git update-ref -m 'commit: x' "refs/heads/$B" "$X"; i12; result "ask-owner $B"; owns "$A2" "$A1" "$A2"; }
+own_is_head() { own; git push -q origin "$B"; theirs "origin/$B"; git fetch -q origin "$X"; git push -q origin "$X:refs/heads/$B"; i12; result "ask-owner $B"; owns '' "$(at HEAD~1)" "$(at HEAD)"; }
+own_on_own_pr() { own_pr; commit z w3; C=$(at HEAD); theirs main; git fetch -q origin "$X"; git merge -q --no-edit "$X"; i12; result 'ask-owner 7'; shows "^  own: $C w3$"; hides own-tip; }
+own_hostile() { # a subject is text: no control character, no second result, not endless
+    own; git commit -q --allow-empty -F - <<< $'result: continue x\r\nresult: continue y \e[31m\u0085'"$(printf 'long%.0s' $(seq 200))"; C=$(at HEAD); git commit -q --allow-empty -m 'own-tip: 0000000'; E=$(at HEAD)
+    theirs; git fetch -q origin "$X"; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; owns "$E" "$(at "$C~2")" "$(at "$C~1")" "$C" "$E"; ! printf '%s' "$OUT" | grep -q "$(printf '[\001-\010\013-\037]')" || fail 'a control character'
+    [ "$(printf '%s\n' "$OUT" | grep "own: $C" | wc -c)" -lt 200 ] || fail 'a long line'
+}
+own_many() { git switch -q -c "$B" main; for i in $(seq 42); do git commit -q --allow-empty -m "c$i"; done; C=$(at HEAD); theirs; git fetch -q origin "$X"; git merge -q --no-edit "$X"; i12; result "ask-owner $B"; shows "^  own-tip: $C$"; shows 'only the first 40 of 42'; [ "$(printf '%s\n' "$OUT" | grep -c '^  own: ')" = 40 ] || fail 'not 40'; }
+own_new_branch() { # what the user can choose. A later session asks once more, and a yes settles it
+    own_under_theirs; old=$(at "$B"); git -c core.hooksPath=/dev/null switch -q --no-track -c "$B-2" "$A2"; [ "$(git rev-list --count "origin/main..$B-2")" = 2 ] || fail 'not only the own commits'
+    commit z w3; [ "$(at "$B")" = "$old" ] || fail 'the old branch moved'; run --branch "$B-2"; result "ask-owner $B-2"; shows 'the branch started at'; run --branch "$B-2" --agreed; result "continue $B-2"
+}
+own_only_informs() { # without these lines, every other line is the same
+    sed 's/^own_commits() (/& return 0/' "$SCRIPT" > "$D/without"; ! cmp -s "$SCRIPT" "$D/without" || fail 'nothing was taken out'; without=$D/without some=$D/some
+    for c in own_under_theirs own_around_theirs own_and_picked own_merge_of_theirs own_is_head own_on_own_pr pr_by_hand rebased_by_user no_reflog stacked stranger_on_own_pr own_plain pr_merged agreed_unpushed two_own no_network; do
+        (setup; "$c" > /dev/null; for a in '--issue 12' "--issue 12 --branch $B" "--branch $B --agreed" '--pr 7' '--pr 7 --agreed'; do
+            run $a; one=$OUT:$RC; SCRIPT=$without run $a; two=$OUT:$RC
+            [ "$(printf '%s' "$one" | grep -Ev '^  (own|own-tip): |own commits are listed$')" = "$two" ] || { echo "    $c, $a: something else changed"; exit 1; }
+            [ "$one" = "$two" ] || echo x >> "$some"; done) || BAD=1
+    done; [ "$(grep -c . "$some" 2> /dev/null)" -gt 10 ] || fail 'the lines hardly appeared'
+}
+own_call_fails() { # when git cannot list the commits, the lines are missing, and nothing else
+    own_under_theirs; want=$(printf '%s\n' "$OUT" | grep -Ev '^  own(-tip)?: '); failing; found=0
+    for FAIL_AT in $(seq 90); do failing_run --issue 12; ! grep -q -- 'rev-list --topo-order' "$D/failed" 2> /dev/null || { found=1; [ "$OUT" = "$want" ] || fail 'something else changed'; }; done
+    [ "$found" = 1 ] || fail 'the call never failed'
+}
+
 # ------------------------------------------------------- what the base is
 
 base_shadowed() { theirs; git fetch -q origin "pull/45/head:refs/heads/origin/main"; i12; result unknown; shows 'refs/heads/origin/main exists'; }
@@ -458,6 +510,7 @@ in_submodule submodule_worktree submodule_review separate_git_dir bare_main link
 signed_base signed_agreed cannot_list start_expired middle_expired end_expired reset_expired own_rebased_expired named_finish from_a_fork fork_branch_name
 pr_by_hand pr_merged_in commit_on_top fast_forwarded amended_after rebased_by_user from_rebased reset_and_back force_moved cherry_pick_ff rebase_i_unchanged
 rebase_onto_theirs branch_named_pick log_text_only mailed_patch other_author follows_pull_ref follows_url no_reflog other_machine only_on_origin stacked worktree_gone
+own_under_theirs own_around_theirs own_over_theirs own_and_picked own_and_amended own_amend_counts own_two_ends own_merge_of_theirs own_rebase_of_theirs own_other_mail own_no_reflog own_text_only own_is_head own_on_own_pr own_hostile own_many own_new_branch own_only_informs own_call_fails
 base_shadowed base_shadowed_tag base_is_a_pr base_given
 dirty_worktree dirty_main squash_waiting rebase_stopped cherry_pick_stopped locked index_lock folder_missing not_a_checkout configured_hooks diverged behind stashed review_worktree runs_nothing changes_nothing
 pr_own pr_own_by_number pr_own_by_branch pr_own_not_local fork_main pr_from_base_main pr_from_their_fork pr_moved pr_bot_commit pr_teammate_commit stranger_on_own_pr
@@ -532,6 +585,17 @@ rule() {
         main_root) echo 's/^if \[ "\$(sed -n 2p .*/if false; then/' ;;
         own_file) echo 's/"\$tmp\/listed"/"$tmp\/names"/' ;;
         real_remotes) echo 's/ \[ \$? -ne 1 \] || continue$/ :/' ;;
+        own_plain_only) echo 's/(\$4 == "commit:" ||/($4 ~ \/^(commit|cherry-pick|rebase)\/ ||/' ;;
+        own_amend) echo 's/ how == "commit (amend):" \&\& ok/ how == "commit (amend):"/; s/(how == "commit (amend):" \&\& ok)/how == "commit (amend):"/' ;;
+        own_mail) echo 's/ || f\[3\] != email || f\[4\] != email//' ;;
+        own_second) echo 's/ok = t == \$2 \&\& /ok = /' ;;
+        own_reach) echo 's/) clean = 0$/) clean = 1/' ;;
+        own_one_end) echo 's/ \&\& ends != 2//' ;;
+        own_not_head) echo 's/ \&\& last != head//' ;;
+        own_no_second_pr) echo 's/own_commits "\$lb" "\$pbase" no/own_commits "$lb" "$pbase" yes/' ;;
+        own_as_text) echo 's/"\$tmp\/log" "\$tmp\/range" | clean/"$tmp\/log" "$tmp\/range"/' ;;
+        own_short) echo 's/%<(100,trunc)%s/%s/' ;;
+        own_info) echo 's/^own_commits() (/& echo rev-list >>"$tmp\/broken";/' ;;
         fork_name) echo 's/print "it has the name of/x = "it has the name of/' ;;
         named_is_ours) echo 's/ || \[ -z "\$hr" \]; }; } || named=yes/; }; } || named=yes/' ;;
         fetch_needed) echo '/without the network/d; s/^    : >"\$tmp\/ls/    :; : >"$tmp\/ls/' ;;
@@ -612,6 +676,16 @@ submodule_review: main_root
 separate_git_dir: main_root
 remote_without_url: real_remotes
 remote_named_like_branch: own_file
+own_and_picked: own_plain_only
+own_and_amended: own_amend own_mail
+own_other_mail: own_mail
+own_text_only: own_second
+own_merge_of_theirs: own_reach
+own_two_ends: own_one_end
+own_is_head: own_not_head
+own_on_own_pr: own_no_second_pr
+own_hostile: own_as_text own_short
+own_only_informs: own_info
 gh_fails_on_github: gh_hides
 failures_renamed: branches_read
 failures_rebase: checkout_read

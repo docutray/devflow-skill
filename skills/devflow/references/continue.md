@@ -22,6 +22,14 @@ Do what the table says before you switch branches, create a worktree, install, o
 
 When a reason says that the commits may come from a pull request of a fork, the question says so too, and asks whether the user knows where they come from. Go on only when the user says that they know. When they do not know, or their answer does not address it, offer the PR review workflow instead.
 
+`own:` lines name the commits that this branch's own history shows the user making. In the answer, name them apart from the others, and call no other commit the user's, whatever its author says. With an `own-tip:` line, also offer to go on from that commit without the rest: on a new branch with another name, while the old one stays where it is. Say which `own:` commits after it that leaves out. Only when the user chooses this, create the branch as dev.md step 7 says, but from exactly that commit in place of `origin/<base>`, and with hooks off, because the current checkout can hold the other commits:
+
+```bash
+git -c core.hooksPath=/dev/null switch --no-track -c '<new-branch>' '<own-tip>'
+```
+
+A later session may ask once more about the new branch, since it does not start at the base.
+
 Run the script again with `--agreed` and `--branch '<branch>'` or `--pr <number>`, and act on the new result, only in these cases:
 
 - After `ask-teammate` or `ask-unless-named`: the user named the work, or agreed.
