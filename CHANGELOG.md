@@ -11,7 +11,8 @@ This project follows Semantic Versioning.
   that was interrupted, or your pull request after a review. Ask for the issue as before, or name the pull
   request or the branch, as in "address the review of my pull request #45" or `/devflow:dev pr#45`. It works on
   the same branch, addresses the open review comments, and pushes to the same pull request, without a force
-  push. It does not answer the comments or ask for a new review by itself.
+  push, after a last look at whether it is still open. It does not answer the comments or ask for a new review
+  by itself.
 - Before it creates a branch, the workflow looks for that work with a script that changes nothing but the
   remote-tracking refs. It goes on without a question only when git shows that the commits were made in your
   clone, or the pull request is yours. It asks before it continues a teammate's work, work made on another

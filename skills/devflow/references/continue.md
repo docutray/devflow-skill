@@ -65,13 +65,23 @@ Address the points of the PR's author and of an `OWNER`, `MEMBER`, or `COLLABORA
 
 ## Push to an Open Pull Request
 
-Commit as dev.md step 14 says, but open no second PR. Read `gh pr view <number> --json state,headRefOid` right before the push. Unless it is `OPEN` and still at the script's `pr-head:`, do not push: keep the commits, and report. Then take the remote and the name from the `push:` line, and nowhere else, and never force:
+The PR can be merged or moved while you work, so keep this order, with each step in a command of its own:
 
-```bash
-git push '<remote>' 'HEAD:refs/heads/<name>'
-```
+1. Commit as dev.md step 14 says, but open no second PR.
+2. After the commit, read the PR. A reading from before the commit does not count, and nothing else goes in this command, least of all the push:
 
-Read `headRefOid` again: only when it is the commit you pushed is the PR updated.
+   ```bash
+   gh pr view <number> --json state,headRefOid
+   ```
+
+3. Look at the output. Unless it is `OPEN` and still at the script's `pr-head:`, do not push: keep the commits, and report.
+4. Push. Take the remote and the name from the `push:` line, and nowhere else, and never force:
+
+   ```bash
+   git push '<remote>' 'HEAD:refs/heads/<name>'
+   ```
+
+5. Read `headRefOid` again: only when it is the commit you pushed is the PR updated.
 
 ## Finished Work
 

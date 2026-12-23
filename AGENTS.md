@@ -28,7 +28,7 @@ devflow-skill/
 │           ├── templates/        # .devflow/ config examples
 │           └── scripts/          # helpers that setup copies or DevFlow runs
 ├── commands/                     # Claude Code slash command wrappers
-├── tests/                        # Tests of the scripts, with real git and a fake gh
+├── tests/                        # Tests of existing-work.sh, with real git and a fake gh
 ├── README.md                     # Skill and marketplace documentation
 ├── CLAUDE.md                     # Claude Code guidance
 ├── CHANGELOG.md                  # Version history
