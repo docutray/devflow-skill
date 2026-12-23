@@ -18,6 +18,9 @@ This project follows Semantic Versioning.
   computer, or a checkout with uncommitted changes, and it does not continue the pull request of a stranger or a
   bot. It also asks when git no longer has the history that shows it, which can happen to your own branch after a
   month, and it says when commits may come from a fork. A run in which nobody can answer stops there and says why.
+- In a repository from GitHub, that search needs `gh` to answer. When `gh` is installed but nobody is logged in, or the
+  network fails, the workflow asks before it starts an issue, because a pull request may exist already. Log in with
+  `gh auth login`. Without `gh`, it goes on as before and does not look for pull requests.
 
 ### Changed
 - A test check that ran no tests is now a `warning` with that reason, in every tool and whatever its exit

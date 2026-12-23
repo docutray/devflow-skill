@@ -384,7 +384,7 @@ issue_closed() { echo CLOSED > "$D/issue"; i12; result 'closed 12'; }
 limit_shown() { theirs; pr 1 OPEN mate false Acme a "$X" x; pr 2 OPEN mate false Acme b "$X" x; export DEVFLOW_PR_LIMIT=2; i12; unset DEVFLOW_PR_LIMIT; result none; shows 'LIMIT REACHED'; }
 no_gh() { own; export NO_GH=1; i12; unset NO_GH; result "unknown $B"; }
 gh_fails_on_github() { # a failure of gh could hide a pull request, unless there is no gh
-    mkdir "$D/github"; mv "$D/acme" "$D/github/"; git remote set-url origin "$D/github/acme/app.git"; export NO_GH=1; i12; result unknown; unset NO_GH
+    mkdir "$D/github"; mv "$D/acme" "$D/github/"; git remote set-url origin "$D/github/acme/app.git"; export NO_GH=1; i12; result unknown; shows '^reason: gh cannot answer.*"gh auth login", or check the network'; hides 'git command failed'; unset NO_GH
     mkdir "$D/tools"; for c in "$SH" git sh awk basename cat comm cp cut grep head join mktemp mv rm sed sort tail tr; do ln -s "$(command -v "$c")" "$D/tools/"; done
     OUT=$(PATH="$D/tools" "$SH" "$SCRIPT" --issue 12 2> "$D/err"); RC=$?; result none; shows '^prs: not read'
 }

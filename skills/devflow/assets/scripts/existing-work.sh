@@ -543,7 +543,9 @@ while IFS= read -r one; do grep -Fqx -- "$one" "$tmp/seen" || branch_candidate "
 if grep -q "^[0-9]${US}yes$US" "$tmp/found"; then grep "^[0-9]${US}yes$US" "$tmp/found" >"$tmp/decide"; else cp "$tmp/found" "$tmp/decide"; fi
 top=$(sort -n "$tmp/decide" | head -n 1)
 level=${top%%"$US"*} rest=${top#*"$US"}; rest=${rest#*"$US"}
-[ ! -s "$tmp/broken" ] || say "reason: a command failed, so something may be missing: $(sort -u "$tmp/broken" | tr '\n' ' ')"
+! grep -qx gh "$tmp/broken" || say 'reason: gh cannot answer, so a pull request may exist that nobody saw. Log in with "gh auth login", or check the network and the issue number'
+failed=$(grep -vx gh "$tmp/broken" | sort -u | tr '\n' ' ')
+[ -z "$failed" ] || say "reason: a git command failed, so something may be missing: $failed"
 if [ -s "$tmp/stop" ] || [ -s "$tmp/broken" ]; then say "result: unknown"
 elif [ -z "$top" ] && [ "$state_of_issue" = CLOSED ]; then say "result: closed $issue"
 elif [ -z "$top" ]; then say "result: none"
