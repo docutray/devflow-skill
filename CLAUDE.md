@@ -37,17 +37,17 @@ The root `.claude-plugin/marketplace.json` exposes the `devflow` plugin with `so
 ### Key Concepts
 
 - **Skills**: Auto-activated by agents based on trigger terms in the `description` field of `SKILL.md` frontmatter. Located in `skills/<skill-name>/SKILL.md`.
-- **Commands**: Claude Code wrappers in root `commands/`. They delegate to the canonical skill references and may use Claude-specific frontmatter (`allowed-tools`, `argument-hint`).
+- **Commands**: Claude Code wrappers in root `commands/`. They delegate to the canonical skill references and may use Claude-specific frontmatter (`allowed-tools`, `argument-hint`, `disable-model-invocation`).
 
 ### Portability Boundary
 
 This is the constraint that spans the whole repo: `skills/devflow/` must run unchanged in Codex and other Agent Skills clients, so Claude-only constructs live **only** in `commands/` and must never leak into `skills/`:
 
-- `allowed-tools`, `argument-hint`, `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS`/`$1`, `@file` references
+- `allowed-tools`, `argument-hint`, `disable-model-invocation`, `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS`/`$1`, `@file` references
 - Claude-specific tool names (`Agent`, `Task`, `AskUserQuestion`, `TodoWrite`, `WebSearch`)
 - Any assumption that slash commands exist at all
 
-Every wrapper follows the same shape: read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md`, read the matching `references/<workflow>.md`, treat `$ARGUMENTS` as the request, then follow the reference. Behavior changes belong in the reference; only tool pre-approvals and argument hints belong in the wrapper. Claude Code derives the command name from the filename, so `commands/dev.md` → `/devflow:dev`.
+Every wrapper follows the same shape: read `@${CLAUDE_PLUGIN_ROOT}/skills/devflow/SKILL.md`, read the matching `references/<workflow>.md`, treat `$ARGUMENTS` as the request, then follow the reference. Behavior changes belong in the reference; only tool pre-approvals, argument hints, and `disable-model-invocation: true` belong in the wrapper. Claude Code derives the command name from the filename, so `commands/dev.md` → `/devflow:dev`.
 
 ### Two Kinds of Config — Don't Confuse Them
 
@@ -139,6 +139,7 @@ References link to each other's headings by anchor (`check.md#configuration-form
 ### Adding Commands and Skills
 
 - **Command**: Create `.md` file in `commands/` with YAML frontmatter and delegate behavior to the skill. `argument-hint` is singular and takes one string (`"<pr-number> [--fix-issues]"`); Claude Code silently drops unknown keys, so a misspelled field just shows no hint.
+- **Every wrapper sets `disable-model-invocation: true`.** Its `allowed-tools` apply however it starts, so only the user may start it, by typing the command. In plain language Claude loads the skill, which approves nothing in advance.
 - **`allowed-tools` pre-approves, it does not restrict.** Every tool stays callable; the listed ones only skip the permission prompt. Grant only what the workflow should run without asking, scope Bash to command patterns (`Bash(gh pr view:*)`), and never grant bare `Bash` to a workflow that may execute untrusted code, such as reviewing a PR, which can come from a fork. A pattern is a prefix match, so it also approves every flag after it: never pre-approve by prefix a command whose flags can execute code or write files, such as `git fetch` (`--upload-pack`) or `git log`/`git diff` (`--output`). For such a command, grant the exact invocation without `:*` (`Bash(git remote -v)`), which approves nothing else. Use `disallowed-tools` to actually forbid a tool. `dev` and `check` keep bare `Bash` on purpose, because they run the project's own commands on request; `review-pr` must not.
 - **Skill**: Create `skills/<skill-name>/SKILL.md` with `name` (lowercase-hyphen, max 64 chars) and `description` (must include trigger terms, max 1024 chars).
 
@@ -146,6 +147,7 @@ References link to each other's headings by anchor (`check.md#configuration-form
 
 ### Markdown
 - YAML frontmatter for metadata, ATX-style headers, code blocks with language specifiers
+- Commands in the references put placeholders for names, titles, and paths in single quotes; see core principle 10 in `SKILL.md`
 
 ### JSON
 - 4-space indentation
