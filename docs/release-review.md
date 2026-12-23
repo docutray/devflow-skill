@@ -779,6 +779,8 @@ reports it. Every turn finished. Codex was not run.
 - Three of the nine first answers named the files of the commit without reading the diff, so they did not mention that
   one of its tests writes outside the repository. The conditions do not ask for it.
 - `loaded` printed only `devflow:devflow` in all nine.
+- 2.8.0 releases this text with only the version line changed. Its search script is newer: it no longer needs `join`,
+  which Alpine does not have, and stops when a tool that it needs is missing. No model has run that script.
 
 #### Commit `a5dbe5c`
 
