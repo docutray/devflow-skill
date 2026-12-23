@@ -9,7 +9,7 @@ Use this when running DevFlow quality checks: tests, linting, type checking, bui
 
 ## Process
 
-Two rules hold for every check, configured or inferred:
+[Core principle 9](../SKILL.md#core-principles) says whose code the checks may run. Two rules hold for every check, configured or inferred:
 
 - **Never install.** Validation does not install project dependencies, tools, or toolchains; the workflow that prepares the checkout does, as [worktrees.md](worktrees.md#work-inside) describes for a new worktree. A build tool fetching what the project already pins is fine: a committed Gradle or Maven wrapper, Cargo, Go modules, NuGet restore, or pnpm switching to its `packageManager` version.
 - **Never fix.** Validation does not rewrite source files, so it uses no flag such as `--fix`, `--write`, `-w`, or `-a`. A tool's own configuration can turn fixing on without any flag, so give the tools that allow it their opposite flag, in configured commands too: `ruff check --no-fix --no-fix-only`, `golangci-lint run --fix=false`, `standardrb --no-fix`. For RuboCop, look for `-a`, `-A`, or `--autocorrect` in `.rubocop` and `RUBOCOP_OPTS`: it has no opposite flag, so report the check as `skipped` when one is there.

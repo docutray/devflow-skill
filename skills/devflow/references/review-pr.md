@@ -9,6 +9,8 @@ Use this when reviewing a pull request for technical quality, test coverage, imp
 
 ## Process
 
+A pull request under review never counts as the user's own work, as [core principle 9](../SKILL.md#core-principles) says.
+
 1. Fetch the PR's metadata with GitHub CLI: `gh pr view <number> --json baseRefName,headRefName,headRefOid,isCrossRepository,author,title,body,files`. When that fails, for example because `gh` is missing, go on without it: the base is the repository's default branch, which you say in the report, and the PR's origin is unknown. Do not infer the origin from anything else.
 2. Fetch the base and the PR into the user's clone, and read the diff there, without checking the PR out. `origin` is the base repository's remote, which in a fork clone is usually `upstream`: find it as [Gotchas](../SKILL.md#gotchas) describes. `<headRefOid>` comes from step 1:
 
