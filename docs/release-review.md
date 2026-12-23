@@ -569,7 +569,10 @@ the end count those that were listed, so one that did not run is an error. The `
 command of the script fail in turn: the output must stay the same, or the script must ask or stop. At the end, the test
 lists the lines of the script with such a command, and names those that never failed.
 
-Three limits are accepted. The first is the price of asking when the evidence is gone:
+One group of cases has ordinary setups in which the user's own work must not cause a question, such as a submodule, a
+fork clone, or a clone of one branch. A new check in the script needs a look at that group too.
+
+These limits are accepted. The first two are the price of asking when the evidence is not there:
 
 - When `git gc` runs, which git also does by itself, it drops the reflog entries that are older than 90 days, and those
   older than 30 days whose commit is no longer on the branch. After that the script asks about the user's own branches
@@ -578,6 +581,10 @@ Three limits are accepted. The first is the price of asking when the evidence is
   2.56.1 dropped every entry after 30 days instead, unless `gc.reflogExpire` was set; other versions were not tried.
   The script also asks when a rebase split a commit in two, because then the branch has more commits than before, and
   about the lower branches of a stack that `git rebase --update-refs` moved.
+- In a repository made with `--separate-git-dir`, git does not say where the main checkout is. The script asks when it
+  runs in a linked worktree of one. It also asks when the clone does not fetch the base branch, as after `git clone
+  --single-branch` with another base, or no longer has the commits between the branch and the base, as after
+  `git fetch --depth 1`. `git fetch --unshallow` ends that.
 
 The script cannot see the other two, and the user made these commits on purpose:
 

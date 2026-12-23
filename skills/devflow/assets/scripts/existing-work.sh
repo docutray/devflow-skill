@@ -85,7 +85,7 @@ g rev-parse --git-dir >/dev/null 2>&1 || die "not a git repository"
 tmp=$(mktemp -d) || die "no temporary folder"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 2' HUP INT TERM
-for f in prs found seen stop broken names; do : >"$tmp/$f"; done
+for f in prs found seen stop broken names remotes; do : >"$tmp/$f"; done
 
 # Newer versions of git also have hooks in the configuration, and one can be a
 # file of the checkout
@@ -100,12 +100,15 @@ done <"$tmp/hooks"
 
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 github=no
-g remote >"$tmp/remotes" 2>/dev/null || die "git cannot list the remotes"
+g remote >"$tmp/names" 2>/dev/null || die "git cannot list the remotes"
 while IFS= read -r r; do # owner/name of each remote, in lowercase
+    # A setting for a remote that this repository does not have, as in a global configuration
+    g config --get-all "remote.$r.url" >/dev/null 2>&1; [ $? -ne 1 ] || continue
+    printf '%s\n' "$r" >>"$tmp/remotes"
     url=$(g remote get-url "$r" 2>/dev/null) || die "git cannot read the URL of the remote $r"
     case $url in *github*) github=yes ;; esac
     printf '%s\037%s\n' "$r" "$(lower "$url" | sed 's|/*$||; s|\.git$||; s|^.*[:/]\([^/:]*/[^/]*\)$|\1|')"
-done <"$tmp/remotes" >"$tmp/urls"
+done <"$tmp/names" >"$tmp/urls"
 slug() { awk -F '\037' -v r="$1" '$1 == r { print $2 }' "$tmp/urls"; }
 is_remote() { grep -Fqx -- "$1" "$tmp/remotes"; }
 remote_of() { awk -F '\037' -v s="$1" '$2 == s { print $1; exit }' "$tmp/urls"; } # that points at owner/name
@@ -203,6 +206,18 @@ lines reason <"$tmp/stop" | sed 's/^  //'
 
 g worktree list --porcelain >"$tmp/wt" 2>/dev/null || echo worktree >>"$tmp/broken"
 main_checkout=$(sed -n '1s/^worktree //p' "$tmp/wt")
+# In a submodule, and with --separate-git-dir, that is the git folder and not the
+# folder with the files
+if [ "$(sed -n 2p "$tmp/wt")" != bare ]; then
+    root=$(g -C "$main_checkout" rev-parse --show-toplevel 2>/dev/null) ||
+        { [ "$(g rev-parse --absolute-git-dir 2>/dev/null)" = "$main_checkout" ] && root=$(g rev-parse --show-toplevel 2>/dev/null); } || root=''
+    if [ -z "$root" ]; then
+        say "reason: the main checkout cannot be found from here. Run this in the main checkout"; echo worktree >>"$tmp/broken"
+    else
+        main_checkout=$root
+        { printf 'worktree %s\n' "$root"; sed 1d "$tmp/wt"; } >"$tmp/raw"; mv "$tmp/raw" "$tmp/wt"
+    fi
+fi
 # Fields: branch, state, path. A rebase leaves the checkout detached, and git
 # keeps the name of its branch in a file.
 awk '/^worktree /{p=substr($0,10);b="";l="no"} /^branch /{b=substr($0,19)} /^locked/{l="yes"} /^$/{printf "%s\037%s\037%s\n",b,l,p}' "$tmp/wt" |

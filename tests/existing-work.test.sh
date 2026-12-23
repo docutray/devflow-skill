@@ -100,6 +100,61 @@ own_conflicts() {
 own_slow_hook() { own; mkdir ../hooks; printf '#!/bin/sh\nsleep 2\n' > ../hooks/prepare-commit-msg; chmod +x ../hooks/*; git config core.hooksPath "$D/hooks"; commit z slow; git config --unset core.hooksPath; i12; result "continue $B"; }
 picked_on_purpose() { theirs; git switch -q -c "$B" main; git fetch -q origin "$X"; git cherry-pick "$X1" > /dev/null; i12; result "continue $B"; }
 
+# --------------------------- ordinary setups: the user's own work, no question
+
+# git worktree list names the git folder of these main checkouts, and not the folder with the files
+submodule() { # in a submodule
+    git init -q "$D/super"; cd "$D/super" || exit 1; git -c protocol.file.allow=always submodule --quiet add "$D/acme/app.git" sub; cd sub || exit 1
+}
+in_submodule() { submodule; own; i12; result "continue $B"; shows '^  checkout: .*/super/sub$'; mkdir -p x; cd x; i12; result "continue $B"; shows '^  checkout: .*/super/sub$'; }
+submodule_worktree() { submodule; W=$PWD/.devflow/worktrees/w; git worktree add -q --no-track -b "$B" "$W" origin/main; (cd "$W" && commit x w1); echo n > "$W/new"; i12; result "continue-with-changes $B"; cd "$W"; i12; result "continue-with-changes $B"; }
+submodule_review() { submodule; W=$PWD/.devflow/worktrees/review-pr-12; git worktree add -q --no-track -b "$B" "$W" origin/main; (cd "$W" && commit x w1); i12; result "busy $B"; shows 'this is a review worktree'; }
+separate_git_dir() { # from a linked worktree, nothing tells where the main checkout is
+    git clone -q --separate-git-dir "$D/git" "$D/acme/app.git" "$D/sep"; cd "$D/sep" || exit 1; own; i12; result "continue $B"; shows '^  checkout: .*/sep$'
+    git worktree add -q -b other "$D/linked" origin/main; i12; result "continue $B"; cd "$D/linked"; i12; result unknown; shows '^reason: the main checkout cannot be found'
+    ln -s "$D" "$D/link"; rm "$D/git/worktrees/linked/gitdir"; echo "$D/link/linked/.git" > "$D/git/worktrees/linked/gitdir"; i12; result unknown # the same folder under another name
+}
+bare_main() { git clone -q --bare "$D/acme/app.git" "$D/bare.git"; cd "$D/bare.git"; git remote set-url origin "$D/acme/app.git"; git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'; git fetch -q; git worktree add -q --no-track -b "$B" "$D/w" origin/main; cd "$D/w"; commit x w1; i12; result "continue $B"; shows '^  checkout: .*/w$'; }
+remote_without_url() { # such as a remote.upstream.fetch in the user's global configuration
+    own; cp "$GIT_CONFIG_GLOBAL" "$D/global"; export GIT_CONFIG_GLOBAL="$D/global"; git config --global remote.upstream.fetch '+refs/heads/*:refs/remotes/upstream/*'; i12; result "continue $B"; export NO_GH=1; i12; result "unknown $B"; shows '^base: origin/main'; unset NO_GH
+}
+linked_elsewhere() { git worktree add -q --no-track -b "$B" "$D/elsewhere" origin/main; cd "$D/elsewhere" || exit 1; commit x w1; i12; result "continue $B"; shows '^  checkout: .*/elsewhere$'; cd "$D/app" || exit 1; i12; result "continue $B"; }
+fork_clone() { # origin is the user's fork, upstream the base repository
+    git init -q --bare "$D/me/app.git"; git remote rename origin upstream; git remote add origin "$D/me/app.git"; git push -q origin main; own; i12; result "continue $B"
+    git push -qu origin "$B"; i12; result "continue $B"; shows '^base: upstream/main'; commit z w3; i12; result "continue $B"; shows '^  ahead: 1$'
+    git push -q origin "$B"; git push -q upstream "$B:refs/pull/7/head"; pr 7 OPEN me false me "$B" "$(git rev-parse HEAD)"; i12; result 'continue 7'; shows "^  push: origin HEAD:refs/heads/$B$"
+}
+small_clones() { # a clone of one branch, or without the history
+    commit a base2; git push -q origin main; stranger git push -q origin origin/main:refs/heads/develop
+    for o in --single-branch '--depth 1' '--depth 1 --no-single-branch'; do
+        cd "$D" || exit 1; rm -rf small; git --git-dir="$D/acme/app.git" update-ref -d "refs/heads/$B"; git clone -q $o "file://$D/acme/app.git" "$D/small" 2> /dev/null; cd "$D/small" || exit 1; git switch -q -c "$B"; commit x "w $o"; i12; result "continue $B"
+        git push -qfu origin "$B"; i12; result "continue $B"; stranger eval 'git switch -q --detach origin/main; commit m m1; git push -q origin HEAD:main'; i12; result "continue $B"
+    done
+}
+base_cut_off() { # the clone no longer has what connects the branch with the base
+    git clone -q --depth 1 "file://$D/acme/app.git" "$D/small"; cd "$D/small" || exit 1; git switch -q -c "$B"; commit x w1; stranger eval 'git switch -q --detach origin/main; commit m m1; git push -q origin HEAD:main'
+    git fetch -q --depth 1 origin; i12; result "ask-owner $B"; shows 'which is not on the base'; git fetch -q --unshallow origin; i12; result "continue $B"
+}
+base_not_fetched() { # nobody can branch from it either
+    stranger git push -q origin origin/main:refs/heads/develop; git clone -q --single-branch "file://$D/acme/app.git" "$D/small"; cd "$D/small" || exit 1; git switch -q -c "$B"; commit x w1; run --issue 12 --base develop; result unknown; shows '^reason: refs/remotes/origin/develop is not what origin has'
+}
+odd_path() {
+    p="$D/mi proyecto ñandú 日本 & co"; git clone -q "$D/acme/app.git" "$p"; cd "$p" || exit 1; own; i12; result "continue $B"; shows "^  checkout: .*/mi proyecto ñandú 日本 & co$"
+    git switch -q main; git worktree add -q .devflow/worktrees/w "$B"; echo n > .devflow/worktrees/w/new; i12; result "continue-with-changes $B"; mkdir "$D/ü b"; git worktree move .devflow/worktrees/w "$D/ü b/w"; rm "$D/ü b/w/new"; i12; result "continue $B"
+}
+short_urls() { # insteadOf, and a host that only the SSH configuration knows
+    own_pr; git config "url.$D/.insteadOf" work:; git remote set-url origin work:acme/app.git; i12; result 'continue 7'; git config --unset "url.$D/.insteadOf"
+    printf '#!/bin/sh\nfor c; do :; done\ncd "%s" && eval "$(printf %%s "$c" | sed "s|\\([^a-z]\\)/|\\1|")"\n' "$D" > "$D/ssh"; chmod +x "$D/ssh"; git config core.sshCommand "$D/ssh"; git config ssh.variant simple
+    for u in git@gh-work:acme/app.git gh-work:acme/app ssh://git@gh-work/acme/app.git; do git remote set-url origin "$u"; i12; result 'continue 7'; done
+}
+usual_settings() { # of people who use git every day
+    own_pr; cp "$GIT_CONFIG_GLOBAL" "$D/global"; export GIT_CONFIG_GLOBAL="$D/global"
+    for s in 'pull.rebase true' 'fetch.prune true' 'push.autoSetupRemote true' 'push.default current' 'rerere.enabled true' 'rebase.autoStash true' 'rebase.updateRefs true' 'merge.conflictStyle zdiff3' 'diff.algorithm histogram' 'core.autocrlf input' 'core.untrackedCache true' \
+        'core.excludesFile ~/.ignore' 'init.defaultBranch trunk' 'branch.autoSetupRebase always' 'commit.verbose true' 'log.date iso' 'column.ui auto' 'fetch.writeCommitGraph true' 'feature.manyFiles true' 'url.git@github.com:.pushInsteadOf https://github.com/' 'remote.pushDefault origin' 'branch.other.remote upstream'; do
+        git config --global ${s%% *} "${s#* }"; done
+    i12; result 'continue 7'; commit z w3; i12; result 'continue 7'; shows '^  ahead: 1$'
+}
+
 # Work of <age of w1> and <age of w2> days, and the cleanup that drops old reflog entries
 aged() {
     past_days() { d=$(($(date +%s) - $1 * 86400)); shift; GIT_COMMITTER_DATE="$d +0000" GIT_AUTHOR_DATE="$d +0000" "$@"; }
@@ -233,6 +288,7 @@ failures_rebased() { own_rebased; each_failure; }
 failures_no_reflog() { own; git reflog expire --expire=all --all; each_failure; }
 failures_rebase() { rebase_stopped; each_failure; }
 failures_by_branch() { fork_main; commit z w3; echo n > new; each_failure --branch me/main; }
+failures_separate() { git clone -q --separate-git-dir "$D/git" "$D/acme/app.git" "$D/sep"; cd "$D/sep" || exit 1; own; echo n > new; each_failure; }
 failures_stash() { own; echo n > new; git stash -q -u; each_failure; }
 failures_merged() { pr_merged; each_failure; }
 failures_pr() { # a PR beyond the limit of the list
@@ -392,7 +448,9 @@ no_network() { own; git remote set-url origin "$D/nowhere/app.git"; run --issue 
 bad_arguments() { for a in '--branch -x' '--base -x --issue 12' '--issue 12x' '--issue' '--what 1' '' '--branch a..b' '--issue 12 --agreed'; do run $a; [ "$RC" = 2 ] || fail "'$a': exit $RC"; [ -z "$OUT" ] || fail "'$a' printed: $OUT"; done; }
 odd_names() { n="feat/issue-12-\$(id)-\`id\`-'q'\"|&"; git switch -q -c "$n" main; commit x w1; git push -q origin "$n"; i12; result "continue $n"; }
 
-CASES="own_plain own_worktree own_rebased own_base_merged own_pulled_back own_tracks_main own_rebase_edit own_conflicts own_slow_hook picked_on_purpose own_split own_25_days own_80_days own_100_days own_signed hostile_own hostile_theirs
+CASES="own_plain own_worktree own_rebased own_base_merged own_pulled_back own_tracks_main own_rebase_edit own_conflicts own_slow_hook picked_on_purpose own_split own_25_days own_80_days own_100_days
+in_submodule submodule_worktree submodule_review separate_git_dir bare_main linked_elsewhere fork_clone small_clones base_cut_off base_not_fetched odd_path short_urls remote_without_url usual_settings
+ own_signed hostile_own hostile_theirs
 signed_base signed_agreed cannot_list start_expired middle_expired end_expired reset_expired own_rebased_expired named_finish from_a_fork fork_branch_name
 pr_by_hand pr_merged_in commit_on_top fast_forwarded amended_after rebased_by_user from_rebased reset_and_back force_moved cherry_pick_ff rebase_i_unchanged
 rebase_onto_theirs branch_named_pick log_text_only mailed_patch other_author follows_pull_ref follows_url no_reflog other_machine only_on_origin stacked worktree_gone
@@ -403,7 +461,7 @@ pr_merged pr_closed branch_merged bot_pr_and_own bot_pr_only stranger_pr strange
 agreed_remote agreed_unpushed agreed_teammate agreed_other_pr agreed_bot_commit agreed_not_enough
 pr_other_local_name named_pr named_branch not_fetched named_new named_fork_branch named_same_name reasons_after_own_pr
 nothing whole_number refs_in_body version_in_name number_in_name issue_closed limit_shown no_gh gh_fails_on_github no_network bad_arguments odd_names
-failures_nothing failures_no_gh failures_renamed failures_pushed failures_rebased failures_no_reflog failures_rebase failures_by_branch failures_stash failures_merged failures_pr failures_only_remote failures_by_hand failures_expired failures_agreed failures_follows failures_shadow failures_author failures_stopped failures_bot failures_dirty odd_line odd_count"
+failures_nothing failures_no_gh failures_renamed failures_pushed failures_rebased failures_no_reflog failures_rebase failures_by_branch failures_separate failures_stash failures_merged failures_pr failures_only_remote failures_by_hand failures_expired failures_agreed failures_follows failures_shadow failures_author failures_stopped failures_bot failures_dirty odd_line odd_count"
 
 
 # ------------------------------------------------------------- rules taken out
@@ -467,6 +525,8 @@ rule() {
         checkout_read) echo 's/; echo rev-parse >>"\$tmp\/broken"$//' ;;
         own_hooks) echo 's/^    export "GIT_CONFIG_KEY_.*/    :/' ;;
         numbers_only) echo "s/'' | \\*\\[!0-9\\]\\*) found/'') found/" ;;
+        main_root) echo 's/^if \[ "\$(sed -n 2p .*/if false; then/' ;;
+        real_remotes) echo 's/ \[ \$? -ne 1 \] || continue$/ :/' ;;
         fork_name) echo 's/print "it has the name of/x = "it has the name of/' ;;
         named_is_ours) echo 's/ || \[ -z "\$hr" \]; }; } || named=yes/; }; } || named=yes/' ;;
         fetch_needed) echo '/without the network/d; s/^    : >"\$tmp\/ls/    :; : >"$tmp\/ls/' ;;
@@ -542,6 +602,10 @@ no_gh: gh_needed
 no_network: fetch_needed
 pr_other_local_name: local_name
 not_a_checkout: git_folder
+in_submodule: main_root
+submodule_review: main_root
+separate_git_dir: main_root
+remote_without_url: real_remotes
 gh_fails_on_github: gh_hides
 failures_renamed: branches_read
 failures_rebase: checkout_read
