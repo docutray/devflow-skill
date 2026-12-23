@@ -175,6 +175,8 @@ Skills auto-activate when user queries match trigger terms in the description. T
 - Use ATX-style headers (`#` not `===`)
 - Line length: ~100 characters for readability
 - Use code blocks with language specifiers
+- Commands in the references put placeholders for names, titles, and paths in single quotes; see core
+  principle 10 in `SKILL.md`
 
 ### JSON Files
 - 4-space indentation

@@ -492,8 +492,9 @@ Each result is runs that passed / runs made. A run counts only if every turn fin
 
 ### v2.7.2
 
-The runs on `d40ba2d` led to two changes in the text, `6accb73` and `b5ffb11`. Codex ran neither. Its
-latest results are those of [v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
+The runs on `d40ba2d` led to two changes in the text, `6accb73` and `b5ffb11`. Codex ran neither. The
+maintainer accepted releasing 2.7.2 without Codex runs. Its latest results are those of
+[v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
 
 #### Commit `b5ffb11`
 
