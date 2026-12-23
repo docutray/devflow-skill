@@ -18,7 +18,8 @@ This project follows Semantic Versioning.
   clone, or the pull request is yours. It asks before it continues a teammate's work, work made on another
   computer, or a checkout with uncommitted changes, and it does not continue the pull request of a stranger or a
   bot. It also asks when git no longer has the history that shows it, which can happen to your own branch after a
-  month, and it says when commits may come from a fork. When a branch has your commits and somebody else's, it names
+  month, and it says when commits may come from a fork. If you do not know where they come from, it starts nothing,
+  and offers to review them. When a branch has your commits and somebody else's, it names
   yours, and offers to go on from the last of them on a new branch when nothing else is below it. A run in which
   nobody can answer stops there and says why.
 - In a repository from GitHub, that search needs `gh` to answer. When `gh` is installed but nobody is logged in, or the
