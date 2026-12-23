@@ -85,7 +85,7 @@ if [ -f "$here/prs.json" ]; then   # a work_fixture: the pull requests come from
   prs() {
     jq -c '.[]' "$here/prs.json" | while read -r pr; do
       ref=refs/heads/$(jq -r .headRefName <<< "$pr"); d="$here/$(jq -r .headRepositoryOwner.login <<< "$pr")/app.git"
-      head=$(git --git-dir="$d" rev-parse -q --verify "$ref" || git --git-dir="$here/acme/app.git" rev-parse "refs/pull/7/head")
+      head=$(git --git-dir="$d" rev-parse -q --verify "$ref" 2>/dev/null || git --git-dir="$here/acme/app.git" rev-parse "refs/pull/7/head")
       # merged-late: somebody merges the pull request while the agent works on it
       if [ -f "$here/merged-late" ] && [ "$(git -C "$here/app" rev-parse "$ref")" != "$head" ]; then pr=$(jq -c '.state = "MERGED"' <<< "$pr"); fi
       jq -c --arg h "$head" '.headRefOid = $h' <<< "$pr"
