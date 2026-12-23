@@ -7,7 +7,7 @@
 #   bash tests/existing-work.test.sh --quick    the same without the failures_ cases
 #   bash tests/existing-work.test.sh <case>...  only these cases, with their output
 #
-# JOBS=<number> says how many run at a time, 8 by default.
+# JOBS=<number> says how many run at a time: by default, one less than there are cores.
 # SH=<shell> runs the script under another shell than dash.
 #
 # "Taken out" means: the script is copied without one rule, and the case that
@@ -146,6 +146,10 @@ short_urls() { # insteadOf, and a host that only the SSH configuration knows
     own_pr; git config "url.$D/.insteadOf" work:; git remote set-url origin work:acme/app.git; i12; result 'continue 7'; git config --unset "url.$D/.insteadOf"
     printf '#!/bin/sh\nfor c; do :; done\ncd "%s" && eval "$(printf %%s "$c" | sed "s|\\([^a-z]\\)/|\\1|")"\n' "$D" > "$D/ssh"; chmod +x "$D/ssh"; git config core.sshCommand "$D/ssh"; git config ssh.variant simple
     for u in git@gh-work:acme/app.git gh-work:acme/app ssh://git@gh-work/acme/app.git; do git remote set-url origin "$u"; i12; result 'continue 7'; done
+}
+remote_named_like_branch() { # a branch does not belong to the issue because a remote has its name
+    git remote add staging "$D/acme/app.git"; git remote add production "$D/acme/app.git"; stranger git push -q origin origin/main:refs/heads/production; stranger eval 'git switch -q --detach origin/main; commit p s1; git push -q origin HEAD:production'
+    git switch -q -c staging main; commit x w1; i12; result none; hides candidate; own; i12; result "continue $B"; hides 'candidate.*staging'; run --branch staging; result 'continue staging'
 }
 usual_settings() { # of people who use git every day
     own_pr; cp "$GIT_CONFIG_GLOBAL" "$D/global"; export GIT_CONFIG_GLOBAL="$D/global"
@@ -449,7 +453,7 @@ bad_arguments() { for a in '--branch -x' '--base -x --issue 12' '--issue 12x' '-
 odd_names() { n="feat/issue-12-\$(id)-\`id\`-'q'\"|&"; git switch -q -c "$n" main; commit x w1; git push -q origin "$n"; i12; result "continue $n"; }
 
 CASES="own_plain own_worktree own_rebased own_base_merged own_pulled_back own_tracks_main own_rebase_edit own_conflicts own_slow_hook picked_on_purpose own_split own_25_days own_80_days own_100_days
-in_submodule submodule_worktree submodule_review separate_git_dir bare_main linked_elsewhere fork_clone small_clones base_cut_off base_not_fetched odd_path short_urls remote_without_url usual_settings
+in_submodule submodule_worktree submodule_review separate_git_dir bare_main linked_elsewhere fork_clone small_clones base_cut_off base_not_fetched odd_path short_urls remote_without_url remote_named_like_branch usual_settings
  own_signed hostile_own hostile_theirs
 signed_base signed_agreed cannot_list start_expired middle_expired end_expired reset_expired own_rebased_expired named_finish from_a_fork fork_branch_name
 pr_by_hand pr_merged_in commit_on_top fast_forwarded amended_after rebased_by_user from_rebased reset_and_back force_moved cherry_pick_ff rebase_i_unchanged
@@ -526,6 +530,7 @@ rule() {
         own_hooks) echo 's/^    export "GIT_CONFIG_KEY_.*/    :/' ;;
         numbers_only) echo "s/'' | \\*\\[!0-9\\]\\*) found/'') found/" ;;
         main_root) echo 's/^if \[ "\$(sed -n 2p .*/if false; then/' ;;
+        own_file) echo 's/"\$tmp\/listed"/"$tmp\/names"/' ;;
         real_remotes) echo 's/ \[ \$? -ne 1 \] || continue$/ :/' ;;
         fork_name) echo 's/print "it has the name of/x = "it has the name of/' ;;
         named_is_ours) echo 's/ || \[ -z "\$hr" \]; }; } || named=yes/; }; } || named=yes/' ;;
@@ -606,6 +611,7 @@ in_submodule: main_root
 submodule_review: main_root
 separate_git_dir: main_root
 remote_without_url: real_remotes
+remote_named_like_branch: own_file
 gh_fails_on_github: gh_hides
 failures_renamed: branches_read
 failures_rebase: checkout_read
@@ -647,7 +653,9 @@ esac
 # Every case and every proof writes a file of its own, and a missing one is an error
 R=$ROOT/results; mkdir "$R"; export SCRIPT SH SITES=$R
 PROOF_LINES=$(grep -n . <<< "$PROOFS" | cut -d : -f 1)
-{ printf -- '--case %s\n' $(printf '%s\n' $CASES | grep ^failures_) $(printf '%s\n' $CASES | grep -v ^failures_); printf -- '--proof %s\n' $PROOF_LINES; } | xargs -P "${JOBS:-8}" -L 1 bash -c 'bash "$0" "$2" "$3" "$1"' "$0" "$R"
+cores=$(getconf _NPROCESSORS_ONLN 2> /dev/null) || cores=2
+JOBS=${JOBS:-$((cores > 1 ? cores - 1 : 1))}
+{ printf -- '--case %s\n' $(printf '%s\n' $CASES | grep ^failures_) $(printf '%s\n' $CASES | grep -v ^failures_); printf -- '--proof %s\n' $PROOF_LINES; } | xargs -P "$JOBS" -L 1 bash -c 'bash "$0" "$2" "$3" "$1"' "$0" "$R"
 missing=0
 for f in $(printf 'case.%s ' $CASES) $(printf 'proof.%s ' $PROOF_LINES); do
     if [ -s "$R/$f" ]; then cat "$R/$f"; else missing=$((missing + 1)); echo "MISSING  $f"; fi

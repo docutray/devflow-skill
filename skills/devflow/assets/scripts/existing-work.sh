@@ -100,7 +100,7 @@ done <"$tmp/hooks"
 
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 github=no
-g remote >"$tmp/names" 2>/dev/null || die "git cannot list the remotes"
+g remote >"$tmp/listed" 2>/dev/null || die "git cannot list the remotes"
 while IFS= read -r r; do # owner/name of each remote, in lowercase
     # A setting for a remote that this repository does not have, as in a global configuration
     g config --get-all "remote.$r.url" >/dev/null 2>&1; [ $? -ne 1 ] || continue
@@ -108,7 +108,7 @@ while IFS= read -r r; do # owner/name of each remote, in lowercase
     url=$(g remote get-url "$r" 2>/dev/null) || die "git cannot read the URL of the remote $r"
     case $url in *github*) github=yes ;; esac
     printf '%s\037%s\n' "$r" "$(lower "$url" | sed 's|/*$||; s|\.git$||; s|^.*[:/]\([^/:]*/[^/]*\)$|\1|')"
-done <"$tmp/names" >"$tmp/urls"
+done <"$tmp/listed" >"$tmp/urls"
 slug() { awk -F '\037' -v r="$1" '$1 == r { print $2 }' "$tmp/urls"; }
 is_remote() { grep -Fqx -- "$1" "$tmp/remotes"; }
 remote_of() { awk -F '\037' -v s="$1" '$2 == s { print $1; exit }' "$tmp/urls"; } # that points at owner/name
