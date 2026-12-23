@@ -570,8 +570,9 @@ Three limits are accepted. The first is the price of asking when the evidence is
 - When `git gc` runs, which git also does by itself, it drops the reflog entries that are older than 90 days, and those
   older than 30 days whose commit is no longer on the branch. After that the script asks about the user's own branches
   too: one with a commit older than 90 days, or one that was rebased and has commits older than 30 days from before the
-  rebase. Git 2.56.1 drops every entry after 30 days, unless `gc.reflogExpire` is set. The script also asks when a
-  rebase split a commit in two, because then the branch has more commits than before.
+  rebase. Those are the limits that git documents, and what git 2.37.7 and 2.43.0 did in our tests. A build of git
+  2.56.1 dropped every entry after 30 days instead, unless `gc.reflogExpire` was set; other versions were not tried.
+  The script also asks when a rebase split a commit in two, because then the branch has more commits than before.
 
 The script cannot see the other two, and the user made these commits on purpose:
 
