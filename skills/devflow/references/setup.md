@@ -110,6 +110,10 @@ The setting lives in a project file, such as `vitest.config.ts`, so edit that fi
 - Validation: use DevFlow validation workflow
 - PR review: use DevFlow PR review workflow
 
+## Commit These Files
+
+- Every file above, the scripts in `.devflow/scripts/`, and the `.gitignore` change. They work in a worktree only once they are on the base branch.
+
 ## Notes
 
 - ...
@@ -118,3 +122,5 @@ The setting lives in a project file, such as `vitest.config.ts`, so edit that fi
 ## Completion
 
 Report the detected conventions, files created or updated, any assumptions made, and the next recommended DevFlow workflow.
+
+Name every file to commit: the ones in `.devflow/`, its `scripts/` included, and any change to `.gitignore` or to a tool's own configuration. Say that they must reach the base branch, by a commit or a pull request, before the other workflows can use them in a worktree, which starts from that branch. Commit nothing yourself unless the user asks.

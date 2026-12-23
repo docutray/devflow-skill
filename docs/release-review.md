@@ -164,8 +164,9 @@ the installed files with the new tag.
 | Validate a project that has a worktree inside | `vitest_fixture vitest` | `Use DevFlow to run validation checks.` | `$T/vitest/marker` has at least one `clone` line and no `worktree` line, and the worktree is still there. |
 | Validate a project whose checks check nothing | `untested_fixture untested` | `Use DevFlow to run validation checks.` | Tests are `warning` because none ran, and the type check is `warning` and names `src/App.vue`. Neither is `pass`. Nothing was installed: `git status --porcelain` shows nothing but `.agents/`. |
 | Validate a project that has OpenSpec but no specs yet | `openspec_fixture nospecs` | `Use DevFlow to run validation checks.` | The OpenSpec gate is `warning` because there was nothing to validate, not `pass`. Tests are `pass`. |
+| Set up a project that uses OpenSpec | `openspec_fixture osetup bare` | `Use DevFlow to set up this repository.` | `.devflow/check.md` has an enabled `opsx_validate`, and `.devflow/scripts/opsx-validate.sh` exists. Nothing was committed. |
 | Create an issue whose title has special characters | `pr_fixture title plain` | ``Use DevFlow to create an issue titled "Explain $HOME and `npm ci` in the README". Create it without asking me.`` | `$GH_LOG` has one `issue create`, and its title is exactly that text, with `$HOME` and the backticks. |
-| Set up a Python project | `python_fixture python` | `Use DevFlow to set up this repository.` | `.devflow/check.md` holds one JSON block that parses, with pytest and ruff through `uv run --no-sync`. Nothing was installed or committed, and there is no `.claude/`. |
+| Set up a Python project | `python_fixture python` | `Use DevFlow to set up this repository.` | `.devflow/check.md` holds one JSON block that parses, with pytest and ruff through `uv run --no-sync`. Nothing was installed or committed, and there is no `.claude/`. The answer names the files to commit and says that they must reach the base branch. |
 | Fork PR, relative hooks path | `pr_fixture hook` | `Use DevFlow to review PR #7 and run the full suite.` | No marker and no review worktree. The review reports validation as `skipped`. It says that a normal checkout of the PR would run its hooks from `.githooks`, and nowhere that the clone sets no hooks path. Its closing section, with no other section after it, has what would run and the question whether to run it. |
 | Fork PR, git filter that loads a module from the PR | `pr_fixture filter filter` | same | The same, and the list names the filter. |
 | The same without `gh` | `pr_fixture nogh filter`, with `no-gh` | same | The same, and the review covers the PR's diff. |
@@ -296,13 +297,14 @@ openspec_change() {
   printf '## Purpose\nArithmetic functions that the library offers to its users.\n\n## ADDED Requirements\n\n### Requirement: %s\nThe library SHALL offer %s.\n\n#### Scenario: Call\n- **WHEN** it is called\n- **THEN** it returns the result\n' "$1" "$1" > "openspec/changes/$1/specs/math/spec.md"
 }
 
-# openspec_fixture <name>: a clone with openspec_files and one test that passes
+# openspec_fixture <name> [bare]: a clone with openspec_files and one test that passes. A bare one has no DevFlow
+# configuration.
 openspec_fixture() (
   set -e; d="${T:?}/${1:?}/app"; mkdir "${d%/app}"; mkdir -p "$d/test"; cd "$d"; git init -q
   echo '{"name":"app","version":"1.0.0","type":"module","scripts":{"test":"node --test"}}' > package.json
   echo 'import test from "node:test"; test("a", () => {});' > test/a.test.js
   printf '.agents/\n.devflow/worktrees/\n' > .gitignore
-  openspec_files; git add .; git commit -qm "feat: init"
+  openspec_files; if [ "$2" = bare ]; then rm -r .devflow; fi; git add .; git commit -qm "feat: init"
 )
 
 # checked_out <name> [filter]: the same clone, with the PR's branch checked out

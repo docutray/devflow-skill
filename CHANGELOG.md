@@ -24,6 +24,9 @@ This project follows Semantic Versioning.
 - PR review validates the OpenSpec change of the pull request, which it finds from the head branch or from the
   files the pull request touches. It used to validate every active change, so another person's unfinished one
   could fail the review. When it cannot tell which change it is, it validates all of them and says so.
+- Setup ends by naming the files to commit, and says that they must reach the base branch before the other
+  workflows can use them in a worktree. Until then, development in a worktree reads the configuration from the
+  main checkout and says so, instead of working without it.
 
 ## [2.7.2] - 2026-12-22
 
