@@ -27,7 +27,7 @@ Use this when reviewing a pull request for technical quality, test coverage, imp
 4. Identify the linked issue and acceptance criteria.
 5. Inspect changed files for correctness, regressions, missing tests, security issues, and maintainability risks.
 6. Check the PR's post-merge tasks, when it lists any. Confirm each one genuinely cannot be done before merge. Work that is deliverable in the branch, such as a test, a migration script, or documentation, is a finding: it was deferred incorrectly and belongs in this PR.
-7. When the repository has OpenSpec configured, confirm the change was archived with spec synchronization and that the resulting main spec updates are part of the diff. A PR that implements a change but leaves it unarchived, or skips the spec merge without cause, either with `skip_specs: true` on a change that alters behavior or with `--skip-specs`, is a blocking finding. In a store-backed repository the spec updates live in the store, so confirm the archive with `openspec list --archived` rather than expecting them in the diff. See [openspec.md](openspec.md).
+7. When the repository has OpenSpec configured, confirm the change was archived with spec synchronization and that the resulting main spec updates are part of the diff. A PR that implements a change but leaves it unarchived, or skips the spec merge without cause, either with `skip_specs: true` on a change that alters behavior or with `--skip-specs`, is a blocking finding. The gate does not notice missing spec updates, so for each archived change that the PR touches, list its deltas with `git ls-tree -r --name-only '<commit>' '<archived change>/specs/'` and compare them with `openspec/specs/` at `<commit>`: added and modified requirements must be there, renamed ones under their new name, and removed ones must not. If not, the finding is blocking and the report's answer to "archived with specs synced" is `no`. A change without deltas is fine only when it does not alter behavior. In a store-backed repository the spec updates live in the store, so confirm the archive with `openspec list --archived` rather than expecting them in the diff. See [openspec.md](openspec.md).
 8. Follow the one path that fits where the PR comes from. A bot, such as one that updates dependencies, opens its PR from a branch of the base repository, so read both fields:
    - `isCrossRepository` and `author.is_bot` are both `false`: [Team Pull Request](#team-pull-request).
    - Anything else, including a field that is missing or an unknown origin: [Fork, Bot, or Unknown Origin](#fork-bot-or-unknown-origin). When only `is_bot` is missing, say that a newer `gh` reports it.
@@ -39,7 +39,7 @@ The PR is the team's own work, so validate it without asking.
 
 1. Create the [review worktree](#review-worktree).
 2. Install the project's dependencies in it, as [worktrees.md](worktrees.md#work-inside) describes, because validation itself never installs them.
-3. Run the checks from [check.md](check.md) in it, full validation when requested or when the PR has broad impact. Give the OpenSpec gate the [PR's change](#openspec-change). Run functional tests only when configured or explicitly requested.
+3. Run the checks from [check.md](check.md) in it, full validation when requested or when the PR has broad impact. Run the OpenSpec gate for the [changes that the PR touches](#openspec-change). Run functional tests only when configured or explicitly requested.
 
 Give every command its directory, in a subshell, as in `(cd '<worktree>' && npm test)`: without the parentheses, some clients stay in the worktree afterwards, and it cannot be removed cleanly. When more than one command follows the `cd`, write `(cd '<worktree>' || exit 1; …)`: `&&` guards only the first one, and the others would run in the main checkout if the folder is missing. A `git -C '<worktree>'` earlier in the line does not change the directory for the next command. A result from any other checkout, the main one included, does not validate the PR.
 
@@ -60,7 +60,7 @@ This pass only reads, and it ends with the report. Create no worktree, touch non
    Leave out `true` or `false`, a path under `.git/`, and a standalone program known not to load code from the current directory, such as `git-lfs`, `delta`, `difft`, `less`, or `gpg`. Keep interpreters and runners, such as `python -m`, `npm run`, `npx`, `uv run`, or `make`, even with an absolute path, and anything unclear.
 
    `core.hookspath` does not belong in the list of what would run, because hooks stay off in the whole review. But a normal checkout of the PR would run the hooks in that folder. When the PR adds or changes any of them, or a script they call, as `.husky/_` calls those in `.husky/`, say so in the report and name the folder.
-2. Work out, without running them, the install command, the checks from [check.md](check.md), with full validation when requested or when the PR has broad impact, and functional tests when configured or explicitly requested. Write the OpenSpec gate with the [PR's change](#openspec-change) already in the command. Use the base branch's configuration when the PR changes `.devflow/` or the legacy `.claude/details/commands/`.
+2. Work out, without running them, the install command, the checks from [check.md](check.md), with full validation when requested or when the PR has broad impact, and functional tests when configured or explicitly requested. For the OpenSpec gate, write every command that [OpenSpec Change](#openspec-change) gives, with the names already in it. Use the base branch's configuration when the PR changes `.devflow/` or the legacy `.claude/details/commands/`.
 3. Finish the report: validation is `skipped`, and it closes with the list of everything that would run, what the PR added or changed in it (for a dependency update, the packages and versions it brings in), and the question whether to run it. With `fix-issues` intent, propose the fixes in the report. End your turn there.
 
 ### Second Pass
@@ -99,25 +99,25 @@ With `fix-issues` intent, make focused fixes in the worktree, re-run the relevan
 
 ## OpenSpec Change
 
-Only when the repository has `openspec/config.yaml`. The review worktree has no branch to name the change, so [the validation gate](openspec.md#the-validation-gate) would validate every active change, other people's included. Find the PR's change first. These commands only read:
+Only when the repository has `openspec/config.yaml`. The review worktree has no branch to name the change, so [the validation gate](openspec.md#the-validation-gate) would validate every active change, other people's included. What the PR touches decides which change is its own, not what its branch is called. These commands only read:
 
 ```bash
-git ls-tree -d --name-only '<commit>' openspec/changes/ openspec/changes/archive/   # the changes the PR has
-git diff --no-ext-diff --no-textconv --name-only 'origin/<base>...<commit>' -- openspec/changes/   # those it touches
+git diff --no-ext-diff --no-textconv --no-renames --name-only 'origin/<base>...<commit>' -- openspec/changes/ openspec/specs/   # what the PR touches
+git ls-tree -d --name-only '<commit>' openspec/changes/ openspec/changes/archive/   # the changes it has
 ```
 
-An archived change is a `YYYY-MM-DD-<change>` folder: its name is what follows the date. Take the first of these that is in the first list:
+A change is a folder in `openspec/changes/`, except `archive` itself, or in `openspec/changes/archive/`. Its name is the folder's, with the date when it is archived.
 
-1. the last segment of the PR's head branch, in lowercase;
-2. the only change that the second command shows, when it shows just one.
-
-The PR's author chose these names, so use one only when it has nothing but lowercase letters, digits, and single hyphens between them. Then set it for the gate alone:
+1. Run the gate once for each change that the PR touches and that is in the second list. For archived changes the gate validates the main specs, so one run covers them all.
+2. When there is none, run it for the change in the second list that has the name of the PR's head branch: its last segment, in lowercase, with or without an archived change's date.
+3. When there is none either, run it without the variable, and say in the report that it validated all changes, not the PR's alone.
+4. When the PR touches `openspec/specs/` and every run above was for an active change, also run `openspec validate --specs --strict`, because the gate did not look at the main specs.
 
 ```bash
 (cd '<worktree>' && DEVFLOW_OPENSPEC_CHANGE='<change>' sh .devflow/scripts/opsx-validate.sh)
 ```
 
-When neither fits, run the gate without the variable, since a name that matches nothing makes it exit `2`, and say in the report that it validated all changes, not the PR's alone. In a [store-backed repository](openspec.md#store-backed-repositories) the changes are not in these lists: look for the first name in `openspec list --json` and `openspec list --archived --json` instead.
+The PR's author chose these names, so use one only when it has nothing but lowercase letters, digits, and single hyphens between them. When a change that the PR touches has any other name, run the gate without the variable instead, and say so. In a [store-backed repository](openspec.md#store-backed-repositories) the changes are not in these lists: look for the name of the head branch in `openspec list --json` and `openspec list --archived --json`.
 
 ## Consent
 
@@ -151,7 +151,7 @@ When the base has something and the PR leaves none, or when you cannot tell, the
 - Lint:
 - Typecheck:
 - Build:
-- OpenSpec gate: the change it validated, or that it validated all of them
+- OpenSpec gate: the changes it validated, or that it validated all of them, and the main specs when they were validated too
 - OpenSpec change archived with specs synced: yes / no / not applicable
 - Fixes: none / proposed in this report / uncommitted in <worktree path>
 

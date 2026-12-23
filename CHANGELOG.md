@@ -20,11 +20,15 @@ This project follows Semantic Versioning.
   changes, and DevFlow reports that as a `warning` instead of a pass. It does not block the approval of a pull
   request when its base has none either. The exit codes keep their meaning. Run setup again to update the
   script that it copied into `.devflow/scripts/`.
+- The gate also says when a change is archived but the repository has no main specs. That is still a pass.
 
 ### Fixed
-- PR review validates the OpenSpec change of the pull request, which it finds from the head branch or from the
-  files the pull request touches. It used to validate every active change, so another person's unfinished one
-  could fail the review. When it cannot tell which change it is, it validates all of them and says so.
+- PR review validates the OpenSpec changes that the pull request touches, and the main specs when it edits them.
+  It used to validate every active change, so another person's unfinished one could fail the review. When the
+  pull request touches no change, the name of its branch decides, and when that names none either, the review
+  validates all of them and says so.
+- PR review compares the requirements of an archived change with the main specs, because the OpenSpec CLI does
+  not notice when a change was archived without updating them.
 - Setup ends by naming the files to commit, and says that they must reach the base branch before the other
   workflows can use them in a worktree. Until then, development in a worktree reads the configuration from the
   main checkout and says so, instead of working without it.
