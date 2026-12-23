@@ -505,9 +505,17 @@ number_in_name() { git branch chore/node-12 main; i12; result none; shows '^name
 issue_closed() { echo CLOSED > "$D/issue"; i12; result 'closed 12'; }
 limit_shown() { theirs; pr 1 OPEN mate false Acme a "$X" x; pr 2 OPEN mate false Acme b "$X" x; export DEVFLOW_PR_LIMIT=2; i12; unset DEVFLOW_PR_LIMIT; result none; shows 'LIMIT REACHED'; }
 no_gh() { own; export NO_GH=1; i12; unset NO_GH; result "unknown $B"; }
+TOOLS='awk cat comm cp cut git grep head mktemp mv rm sed sort tail tr'
+only_tools() { mkdir "$D/tools"; for c in "$SH" $TOOLS; do ln -s "$(command -v "$c")" "$D/tools/"; done; } # and nothing else
+tool_missing() { # each one stops the script, which could otherwise lose a reason
+    own; only_tools; for c in $TOOLS; do
+        mv "$D/tools/$c" "$D/kept"; OUT=$(PATH="$D/tools" "$D/tools/${SH##*/}" "$SCRIPT" --issue 12 2> "$D/err"); RC=$?; mv "$D/kept" "$D/tools/$c"
+        [ "$RC" = 2 ] && [ -z "$OUT" ] && grep -q "^existing-work: $c is not installed" "$D/err" || fail "without $c: exit $RC: $OUT"
+    done
+}
 gh_fails_on_github() { # a failure of gh could hide a pull request, unless there is no gh
     mkdir "$D/github"; mv "$D/acme" "$D/github/"; git remote set-url origin "$D/github/acme/app.git"; export NO_GH=1; i12; result unknown; shows '^reason: gh cannot answer.*"gh auth login", or check the network'; hides 'git command failed'; unset NO_GH
-    mkdir "$D/tools"; for c in "$SH" git sh awk basename cat comm cp cut grep head join mktemp mv rm sed sort tail tr; do ln -s "$(command -v "$c")" "$D/tools/"; done
+    only_tools
     OUT=$(PATH="$D/tools" "$SH" "$SCRIPT" --issue 12 2> "$D/err"); RC=$?; result none; shows '^prs: not read'
 }
 no_network() { own; git remote set-url origin "$D/nowhere/app.git"; run --issue 12 --remote origin; result unknown; shows '^fetch: failed'; }
@@ -527,7 +535,7 @@ pr_own pr_own_by_number pr_own_by_branch pr_own_not_local fork_main pr_from_base
 pr_merged pr_closed branch_merged bot_pr_and_own bot_pr_only stranger_pr stranger_same_name teammate_pr two_own
 agreed_remote agreed_unpushed agreed_teammate agreed_other_pr agreed_bot_commit agreed_not_enough
 pr_other_local_name named_pr named_branch not_fetched named_new named_fork_branch named_same_name reasons_after_own_pr
-nothing whole_number refs_in_body version_in_name number_in_name issue_closed limit_shown no_gh gh_fails_on_github no_network bad_arguments odd_names
+nothing whole_number refs_in_body version_in_name number_in_name issue_closed limit_shown no_gh gh_fails_on_github tool_missing no_network bad_arguments odd_names
 failures_nothing failures_no_gh failures_renamed failures_pushed failures_rebased failures_no_reflog failures_rebase failures_by_branch failures_separate failures_stash failures_merged failures_pr failures_only_remote failures_by_hand failures_expired failures_agreed failures_follows failures_shadow failures_author failures_stopped failures_bot failures_dirty odd_line odd_count"
 
 
@@ -556,7 +564,7 @@ rule() {
         named_first) echo 's/^if grep -q "^\[0-9\].*/cp "$tmp\/found" "$tmp\/decide"/' ;;
         versions) echo 's/^whole=.*/whole="$n([^0-9]|\\$)"/' ;;
         whole_history) echo "s/^            printf '%s.n' \"\\\$c\" >>\"\\\$tmp\\/tips\"/            :/" ;;
-        pull_request_heads) echo 's/^    join .*/    :/' ;;
+        pull_request_heads) echo 's/^    awk .NR == FNR { all.*/    :/' ;;
         other_authors) echo 's/\*) echo "commit \$c has another/*) : "commit $c has another/' ;;
         reflog_needed) echo 's/|| echo "the branch has no reflog.*/|| :/' ;;
         pull_ref) echo 's/refs\/pull\/\*) echo/refs\/pull\/*) :/' ;;
@@ -587,6 +595,7 @@ rule() {
         remote_commit_needed) echo 's/ echo cat-file >>"\$tmp\/broken"; fi/ fi/' ;;
         local_name) echo 's/^    awk -F .*"\$tmp\/upstreams" && return$/    :/' ;;
         git_folder) echo '/is not a checkout any more/d' ;;
+        tools_needed) echo '/^for c in awk /d' ;;
         gh_hides) echo 's/then echo gh >>"\$tmp\/broken"; fi/then :; fi/' ;;
         branches_read) echo 's/|| echo for-each-ref >>"\$tmp\/broken"/|| :/' ;;
         checkout_read) echo 's/; echo rev-parse >>"\$tmp\/broken"$//' ;;
@@ -699,6 +708,7 @@ own_on_own_pr: own_no_second_pr
 own_hostile: own_as_text own_short
 own_only_informs: own_info
 gh_fails_on_github: gh_hides
+tool_missing: tools_needed
 failures_renamed: branches_read
 failures_rebase: checkout_read
 fork_branch_name: fork_name

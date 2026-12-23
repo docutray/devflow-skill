@@ -38,6 +38,8 @@ export LC_ALL=C GIT_OPTIONAL_LOCKS=0 GIT_NO_REPLACE_OBJECTS=1 NO_COLOR=1
 unset GH_FORCE_TTY CLICOLOR_FORCE GREP_OPTIONS GREP_COLOR
 
 die() { echo "existing-work: $*" >&2; exit 2; }
+# Without one of these, a reason would get lost. Alpine, for example, has no join, so it is not used here
+for c in awk cat comm cp cut git grep head mktemp mv rm sed sort tail tr; do command -v "$c" >/dev/null || die "$c is not installed"; done
 g() {
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c gc.auto=0 -c maintenance.auto=false \
         -c log.showSignature=false -c i18n.logOutputEncoding=UTF-8 "$@"
@@ -344,7 +346,7 @@ doubts() {
             if (b == $7 || tolower(b) == owner "/" tolower($7)) print "it has the name of the branch of pull request " $1 ", which is not the user'"'"'s"
         }' "$tmp/prs"
     fi
-    join "$tmp/heads" "$tmp/all" | sed 's/\(.*\) \(.*\)/commit \1 is the head of pull request \2, which is not the user'"'"'s/'
+    awk 'NR == FNR { all[$1]; next } $1 in all { print "commit " $1 " is the head of pull request " $2 ", which is not the user'"'"'s" }' "$tmp/all" "$tmp/heads"
     if [ -n "$doubted" ]; then
         r=$(asks config "branch.$doubted.remote"); m=$(asks config "branch.$doubted.merge")
         case $m in *refs/pull/*) echo "the branch follows $m" ;; esac
