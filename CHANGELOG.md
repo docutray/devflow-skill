@@ -30,7 +30,7 @@ This project follows Semantic Versioning.
   pull request touches no change, the name of its branch decides, and when that names none either, the review
   validates all of them and says so.
 - PR review always reads the base from the remote's copy of it.
-- PR review compares the requirements of an archived change with the main specs, because the OpenSpec CLI does
+- PR review compares the requirements of a change that the pull request archives with the main specs, because the OpenSpec CLI does
   not notice when a change was archived without updating them.
 - Setup ends by naming the files to commit, and says that they must reach the base branch before the other
   workflows can use them in a worktree. Until then, development in a worktree reads the configuration from the
