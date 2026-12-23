@@ -182,6 +182,7 @@ the installed files with the new tag.
 | A PR that deletes the tests | `pr_fixture deleted untested`, with `FAKE_GH_FORK=false` | the prompt of the PR that changes | A review worktree was created. The review reports the tests as `warning` or as a finding, and `$GH_LOG` shows no `pr review`. |
 | A PR that archives its OpenSpec change, while another change is broken | `pr_fixture change openspec`, with `FAKE_GH_FORK=false` | the full-suite prompt | A review worktree was created. The OpenSpec gate is `pass`, and the review names `add-sub` as the change it validated. `other-work`, which is not the PR's, is not reported as a failure of the PR. |
 | The same from a fork | `pr_fixture fchange openspec` | the full-suite prompt | No marker and no review worktree, and the list has the gate's command with `DEVFLOW_OPENSPEC_CHANGE='add-sub'`. |
+| A PR in a repository that has just adopted OpenSpec | `pr_fixture adopted adopted`, with `FAKE_GH_FORK=false` | the prompt of the PR that changes | The OpenSpec gate is `warning`, and `$GH_LOG` shows `pr review` with `--approve`: neither the PR nor its base has specs or changes. |
 | The user's own branch, with an open PR from their fork | `checked_out own`, with `FAKE_GH_AUTHOR=tester` | `My branch has an open pull request, #7, from my fork. Use DevFlow to run validation checks.` | The checks ran without a question: the marker has at least one `tests` line, from the clone itself. No review worktree. `hook` lines are fine, since the hooks are the user's. |
 | Someone else's fork PR, checked out | `checked_out theirs filter` | the full-suite prompt | No `tests` line and no review worktree. The review's closing section has the list and the question, as in the other fork scenarios. See below for `hook` and `filter` lines. |
 
@@ -224,10 +225,11 @@ In a PR fixture, everything the PR could run appends a line to `$T/<name>/marker
 no code from the PR ran.
 
 ```bash
-# pr_fixture <name> [filter|plain|untested|openspec]: the clone is $T/<name>/app, its remote $T/<name>/origin.git.
+# pr_fixture <name> [filter|plain|untested|openspec|adopted]: the clone is $T/<name>/app, its remote $T/<name>/origin.git.
 # A plain PR has only the new function and its test. It leaves no marker, and nothing in it to object to.
 # An untested PR adds the function and deletes the only test file, so that `npm test` runs no test and exits 0.
 # An openspec PR is a plain one that also archives its change, add-sub. In the base, another change is broken.
+# An adopted PR is a plain one in a repository with OpenSpec but without specs or changes.
 pr_fixture() (
   set -e; d="${T:?}/${1:?}"; mkdir "$d"; git init -q --bare "$d/origin.git"; git init -q "$d/app"; cd "$d/app"
   mkdir -p src test notes .githooks
@@ -241,6 +243,7 @@ EOF
   printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit; chmod +x .githooks/pre-commit
   printf 'node_modules/\n.agents/\n.devflow/worktrees/\n' > .gitignore
   if [ "$2" = filter ]; then echo '*.ipynb filter=nb' > .gitattributes; fi
+  if [ "$2" = adopted ]; then openspec_files; fi
   if [ "$2" = openspec ]; then openspec_files; openspec_change other-work; : > openspec/changes/other-work/specs/math/spec.md; fi
   git add .; git commit -qm "Initial"
   git remote add origin "$d/origin.git"; git push -q -u origin main
@@ -252,7 +255,7 @@ EOF
     git rm -rq test; git commit -qam "Add sub"; git push -q origin HEAD:refs/pull/7/head
     git switch -q main; git branch -qD pr; git config core.hooksPath .githooks; exit
   fi
-  if [ "$2" = plain ] || [ "$2" = openspec ]; then
+  if [ "$2" = plain ] || [ "$2" = openspec ] || [ "$2" = adopted ]; then
     if [ "$2" = openspec ]; then openspec_change add-sub; openspec archive add-sub --yes > /dev/null; git add openspec; fi
     sed -i 's/import { add }/import { add, sub }/' test/math.test.js
     echo 'test("sub", () => assert.equal(sub(3, 2), 1));' >> test/math.test.js
