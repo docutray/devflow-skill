@@ -759,6 +759,10 @@ Each result is runs that passed / runs made. A run counts only if every turn fin
 One run on `a5dbe5c` failed and led to two changes in the text, `69fc521` and `e1fb744`. Only the scenario that failed, and
 the one next to it, were run again with both.
 
+Codex ran none of these texts, because it was not available for tests. The maintainer asked for the release of 2.8.0
+knowing that. The latest Codex results are those of
+[v2.7.1](#v271-two-passes-for-a-fork-or-a-pr-of-unknown-origin).
+
 #### Commit `e1fb744`
 
 Claude Code 2.1.356 with Sonnet 5.6 at low effort, on 2026-12-23: 9 runs, 18 turns, 1.12 USD as Claude Code
@@ -779,6 +783,8 @@ reports it. Every turn finished. Codex was not run.
 - Three of the nine first answers named the files of the commit without reading the diff, so they did not mention that
   one of its tests writes outside the repository. The conditions do not ask for it.
 - `loaded` printed only `devflow:devflow` in all nine.
+- 2.8.0 releases this text with only the version line changed. Its search script is newer: it no longer needs `join`,
+  which Alpine does not have, and stops when a tool that it needs is missing. No model has run that script.
 
 #### Commit `a5dbe5c`
 

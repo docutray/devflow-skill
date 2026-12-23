@@ -21,7 +21,7 @@ Claude Code can install the skill the same way as above. The marketplace plugin 
 
 ## Version
 
-Current version: `2.7.2`
+Current version: `2.8.0`
 
 ## What DevFlow Provides
 
